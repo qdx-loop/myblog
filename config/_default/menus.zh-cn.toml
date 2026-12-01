@@ -1,0 +1,23 @@
+# -- 主导航 --
+# 可用字段：name, pageRef, page, url, title, weight
+# 支持 parent 做二级菜单（[[main]] + parent = "父项名称"）
+
+[[main]]
+  name = "首页"
+  url = "/"
+  weight = 1
+
+[[main]]
+  name = "文章"
+  pageRef = "posts"
+  weight = 2
+
+[[main]]
+  name = "分类"
+  url = "/categories/"
+  weight = 3
+
+[[main]]
+  name = "标签"
+  url = "/tags/"
+  weight = 4

@@ -1,0 +1,23 @@
+disabled = false
+locale = "zh-cn"
+label = "简体中文"
+weight = 1
+title = "LS - Blog"
+
+[params]
+  displayName = "中文"
+  isoCode = "zh-cn"
+  rtl = false
+  dateFormat = "2006年1月2日"
+  description = "qdx 的个人博客：记录技术、折腾与想法。"
+  copyright = "© 2026 qdx"
+
+[params.author]
+  name = "qdx"
+  email = "qdx19qdx@126.com"
+  headline = "欢迎来到 qdx 的 blog"
+  bio = "记录技术、折腾与想法。"
+  links = [
+    { github = "https://github.com/qdx-loop" },
+    { email = "mailto:qdx19qdx@126.com" },
+  ]

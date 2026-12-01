@@ -1,0 +1,27 @@
+# -- Markdown 渲染 --
+# 这些设置是主题正常工作的前提，勿随意删除。
+
+[goldmark]
+  [goldmark.parser]
+    wrapStandAloneImageWithinParagraph = false
+
+    [goldmark.parser.attribute]
+      block = true
+
+  [goldmark.renderer]
+    unsafe = true      # 主题依赖 Markdown 里嵌 HTML
+    hardWraps = true   # 单换行即换行（与控制台预览保持一致）
+
+  [goldmark.extensions]
+    [goldmark.extensions.passthrough]
+      enable = true
+      [goldmark.extensions.passthrough.delimiters]
+        block = [['\[', '\]'], ['$$', '$$']]
+        inline = [['\(', '\)']]
+
+[highlight]
+  noClasses = false
+
+[tableOfContents]
+  startLevel = 2
+  endLevel = 4

@@ -1,0 +1,40 @@
+/* Blowfish 自定义配色：琥珀 primary + 橙色 secondary + 中性灰 */
+:root {
+  --color-neutral: 255, 255, 255;
+
+  /* Zinc */
+  --color-neutral-50: 250, 250, 250;
+  --color-neutral-100: 244, 244, 245;
+  --color-neutral-200: 228, 228, 231;
+  --color-neutral-300: 212, 212, 216;
+  --color-neutral-400: 161, 161, 170;
+  --color-neutral-500: 113, 113, 122;
+  --color-neutral-600: 82, 82, 91;
+  --color-neutral-700: 63, 63, 70;
+  --color-neutral-800: 39, 39, 42;
+  --color-neutral-900: 24, 24, 27;
+
+  /* Amber */
+  --color-primary-50: 255, 251, 235;
+  --color-primary-100: 254, 243, 199;
+  --color-primary-200: 253, 230, 138;
+  --color-primary-300: 252, 211, 77;
+  --color-primary-400: 251, 191, 36;
+  --color-primary-500: 245, 158, 11;
+  --color-primary-600: 217, 119, 6;
+  --color-primary-700: 180, 83, 9;
+  --color-primary-800: 146, 64, 14;
+  --color-primary-900: 120, 53, 15;
+
+  /* Orange */
+  --color-secondary-50: 255, 247, 237;
+  --color-secondary-100: 255, 237, 213;
+  --color-secondary-200: 254, 215, 170;
+  --color-secondary-300: 253, 186, 116;
+  --color-secondary-400: 251, 146, 60;
+  --color-secondary-500: 249, 115, 22;
+  --color-secondary-600: 234, 88, 12;
+  --color-secondary-700: 194, 65, 12;
+  --color-secondary-800: 154, 52, 18;
+  --color-secondary-900: 124, 45, 18;
+}

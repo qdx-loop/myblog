@@ -18,7 +18,7 @@
       {{- with $n.title }}
       <strong class="site-notice-title">{{ . }}</strong>
       {{- end }}
-      <div class="site-notice-text md-content">{{ $n.text | $.Page.RenderString (dict "display" "block") }}</div>
+      <div class="site-notice-text">{{ $n.text | $.Page.RenderString (dict "display" "block") }}</div>
     </div>
     {{- with $n.link }}
     <a class="site-notice-link" href="{{ . }}"{{ if hasPrefix . "http" }} target="_blank" rel="noopener"{{ end }}>{{ $n.linkText | default "查看详情" }}</a>
