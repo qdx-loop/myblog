@@ -1,11 +1,13 @@
-"""hugo.toml 的“按表定位、只改值”行编辑器 + 校验。
+"""config/_default/*.toml 的“按表定位、只改值”行编辑器 + 校验。
 
 设计目标：保住文件里的注释与排版。做法是绝不整体重生成，
 只定位 `[table]` 范围与 `key =` 行，替换 `=` 之后的值字面量，
 并保留该行的行尾注释。
 
-已知代价：replace_menu() 会重写所有 [[menu.main]] 块，
-菜单块内部的注释会丢失（当前 hugo.toml 的菜单块内无注释）。
+支持的值：bool / int / float / str / list（可嵌套，含内联表 dict）。
+
+已知代价：set_table_array() 会重写所有 [[table]] 块，块内部的
+注释会丢失；数组语义未变化时原样返回，不产生任何 churn。
 """
 
 from __future__ import annotations
@@ -18,7 +20,8 @@ __all__ = [
     "find_key",
     "set_value",
     "set_array",
-    "replace_menu",
+    "set_table_array",
+    "norm_value",
     "check",
     "TomlEditError",
 ]
@@ -163,7 +166,42 @@ def _quote_str(value: str, prefer_single: bool) -> str:
     return '"' + "".join(_ESCAPES.get(ch, ch) for ch in value) + '"' 
 
 
-def _render_literal(value, prefer_single: bool) -> str:
+_BARE_KEY_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+def _render_key(key: str) -> str:
+    """TOML 键：裸键原样，其余加双引号。"""
+    k = str(key)
+    return k if _BARE_KEY_RE.match(k) else _quote_str(k, False)
+
+
+def _is_scalar(value) -> bool:
+    return isinstance(value, (bool, int, float, str))
+
+
+def _render_list(items: list, prefer_single: bool, indent: str = "") -> str:
+    """标量数组写成一行；含内联表/嵌套数组时写成多行（跟随键缩进）。"""
+    if not items:
+        return "[]"
+    parts = [_render_literal(it, prefer_single, indent) for it in items]
+    if all(_is_scalar(it) for it in items):
+        return "[" + ", ".join(parts) + "]"
+    inner = indent + "  "
+    body = ",\n".join(f"{inner}{p}" for p in parts)
+    return "[\n" + body + ",\n" + indent + "]"
+
+
+def _render_inline_table(value: dict, prefer_single: bool, indent: str = "") -> str:
+    if not value:
+        return "{}"
+    parts = [
+        f"{_render_key(k)} = {_render_literal(v, prefer_single, indent)}"
+        for k, v in value.items()
+    ]
+    return "{ " + ", ".join(parts) + " }"
+
+
+def _render_literal(value, prefer_single: bool, indent: str = "") -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, str):
@@ -172,16 +210,23 @@ def _render_literal(value, prefer_single: bool) -> str:
         return str(value)
     if isinstance(value, float):
         return repr(value)
+    if isinstance(value, (list, tuple)):
+        return _render_list(list(value), prefer_single, indent)
+    if isinstance(value, dict):
+        return _render_inline_table(value, prefer_single, indent)
     raise TomlEditError(f"不支持的值类型: {type(value).__name__}")
 
 
 def _original_prefers_single(original: str) -> bool:
-    return original.lstrip().startswith("'")
+    s = original.lstrip()
+    return s.startswith("'") or s.startswith("['")
 
 
 def set_value(text: str, table: str, key: str, value) -> str:
     """替换该键的值字面量，保留缩进与行尾注释。
 
+    value 可以是 bool/int/float/str/list（list 会渲染成数组字面量，
+    元素为内联表时自动多行）。
     表内无该键 → 在表内最后一个键行后插入；
     表本身不存在 → 文件末尾追加 `[<table>]` 段（嵌套表写全路径）。
     """
@@ -195,19 +240,31 @@ def set_value(text: str, table: str, key: str, value) -> str:
         val_txt, comment = _strip_trailing_comment(old)
         prefer_single = _original_prefers_single(val_txt)
         indent = re.match(r"^\s*", lines[i]).group(0)
-        new_line = f"{indent}{key} = {_render_literal(value, prefer_single)}"
+        literal = _render_literal(value, prefer_single, indent)
+        new_line = f"{indent}{key} = {literal}"
         if comment:
             new_line += "  " + comment
-        lines[i:v_end] = [new_line]
+        lines[i:v_end] = new_line.split("\n")
         return _join(lines)
 
     span = find_table(text, table)
-    literal = _render_literal(value, True)
+    if span is None and table and _table_array_spans(_split_lines(text), table):
+        raise TomlEditError(f"[{table}] 是数组表（[[{table}]]），不能按普通表写键")
+    indent = "" if table == "" else "  "
+    if span is not None:
+        # 缩进跟随表内已有键；根表不加缩进，其余默认 2 空格
+        for j in range(span[0] + 1, span[1]):
+            m = re.match(r"^(\s+)\S+\s*=", lines[j])
+            if m:
+                indent = m.group(1)
+                break
+    literal = _render_literal(value, True, indent)
 
     if span is None:
         # 追加新表
         out = text.rstrip("\n")
-        out += f"\n\n[{table}]\n  {key} = {literal}\n" if out else f"[{table}]\n  {key} = {literal}\n"
+        head = f"[{table}]\n{indent}" if table else indent
+        out += f"\n\n{head}{key} = {literal}\n" if out else f"{head}{key} = {literal}\n"
         return out
 
     start, end = span
@@ -222,153 +279,167 @@ def set_value(text: str, table: str, key: str, value) -> str:
             i = v_end
         else:
             i += 1
-    # 缩进跟随表内已有键；根表不加缩进，其余默认 2 空格
-    indent = "" if table == "" else "  "
-    for j in range(start + 1, end):
-        m = re.match(r"^(\s+)\S+\s*=", lines[j])
-        if m:
-            indent = m.group(1)
-            break
-    lines.insert(insert_at, f"{indent}{key} = {literal}")
+    lines[insert_at:insert_at] = f"{indent}{key} = {literal}".split("\n")
     return _join(lines)
 
 
 def set_array(text: str, table: str, key: str, items: list) -> str:
-    """把键设为行内数组字面量，形如 ["a", "b"]。"""
-    rendered = []
-    for it in items:
-        if isinstance(it, str):
-            rendered.append(_quote_str(it, False))
+    """把键设为数组字面量；元素是内联表时渲染成多行数组。"""
+    return set_value(text, table, key, list(items))
+
+
+_KEY_EQ_RE = re.compile(r"^(\s*)(?:'([^']+)'|\"([^\"]+)\"|([^=\s#]+))\s*=\s*(.*)$")
+
+
+def norm_value(value):
+    """把 TOML 值归一成可比较的嵌套结构（忽略容器类型差异）。"""
+    if isinstance(value, bool):
+        return ("b", value)
+    if isinstance(value, int):
+        return ("i", value)
+    if isinstance(value, float):
+        return ("f", value)
+    if isinstance(value, str):
+        return ("s", value)
+    if isinstance(value, (list, tuple)):
+        return ("l", tuple(norm_value(v) for v in value))
+    if isinstance(value, dict):
+        return ("d", tuple(sorted((str(k), norm_value(v)) for k, v in value.items())))
+    return ("o", repr(value))
+
+
+def _dig_path(node, path: list[str]):
+    for part in path:
+        if not isinstance(node, dict) or part not in node:
+            return None
+        node = node[part]
+    return node
+
+
+def _split_table_path(table: str) -> list[str]:
+    """'a.b' → ['a','b']；引号段 'a."b.c"' 也能正确切分。"""
+    out: list[str] = []
+    buf = ""
+    quote = ""
+    for ch in table:
+        if quote:
+            if ch == quote:
+                quote = ""
+            else:
+                buf += ch
+        elif ch in "\"'":
+            quote = ch
+        elif ch == ".":
+            out.append(buf)
+            buf = ""
         else:
-            rendered.append(_render_literal(it, False))
-    literal = "[" + ", ".join(rendered) + "]"
-
-    lines = _split_lines(text)
-    loc = find_key(text, table, key)
-    if loc is not None:
-        i, col = loc
-        old = lines[i][col:]
-        v_end = _value_span(lines, i)
-        _, comment = _strip_trailing_comment(old)
-        indent = re.match(r"^\s*", lines[i]).group(0)
-        new_line = f"{indent}{key} = {literal}"
-        if comment:
-            new_line += "  " + comment
-        lines[i:v_end] = [new_line]
-        return _join(lines)
-    # 键不存在：借用 set_value 的插入逻辑（先写占位再整行替换字面量太绕，
-    # 这里直接复制插入路径）
-    span = find_table(text, table)
-    if span is None:
-        out = text.rstrip("\n")
-        out += f"\n\n[{table}]\n  {key} = {literal}\n" if out else f"[{table}]\n  {key} = {literal}\n"
-        return out
-    start, end = span
-    key_re = re.compile(r"^\s*[^#\s\[][^\n]*=")
-    insert_at = start + 1
-    i = start + 1
-    while i < end:
-        if key_re.match(lines[i]):
-            v_end = _value_span(lines, i)
-            insert_at = v_end
-            i = v_end
-        else:
-            i += 1
-    indent = "" if table == "" else "  "
-    for j in range(start + 1, end):
-        m = re.match(r"^(\s+)\S+\s*=", lines[j])
-        if m:
-            indent = m.group(1)
-            break
-    lines.insert(insert_at, f"{indent}{key} = {literal}")
-    return _join(lines)
+            buf += ch
+    out.append(buf)
+    return [p for p in out if p != ""]
 
 
-def _normalize_menu(items: list[dict]) -> list[tuple]:
-    out = []
+def _table_array_spans(lines: list[str], table: str) -> list[tuple[int, int]]:
+    """所有 [[table]] 块的 (header, end_exclusive)，块尾的空行也算进块内。"""
+    spans = []
+    for i, ln in enumerate(lines):
+        if not ln.lstrip().startswith("[["):
+            continue
+        if _table_header_name(ln) != table:
+            continue
+        end = len(lines)
+        for j in range(i + 1, len(lines)):
+            if _is_header(lines[j]):
+                end = j
+                break
+        while end > i + 1 and lines[end - 1].strip() == "":
+            end -= 1
+        spans.append((i, end))
+    return spans
+
+
+def _detect_array_style(lines: list[str], spans: list[tuple[int, int]]) -> tuple[str, str, bool]:
+    """返回 (表头缩进, 键缩进, 是否偏好单引号)。"""
+    head_indent = ""
+    key_indent = "  "
+    prefer_single = False
+    for start, end in spans:
+        head_indent = re.match(r"^\s*", lines[start]).group(0)
+        for j in range(start + 1, end):
+            m = _KEY_EQ_RE.match(lines[j])
+            if not m:
+                continue
+            if key_indent == "  " and not prefer_single:
+                key_indent = m.group(1) or "  "
+            val = m.group(5) or ""
+            if val.lstrip().startswith("'"):
+                prefer_single = True
+        break
+    return head_indent, key_indent, prefer_single
+
+
+def set_table_array(text: str, table: str, items: list) -> str:
+    """整体重写 [[table]] 数组表：删掉旧块，在原位置写入新块。
+
+    - 语义未变化（解析后逐项相等）时原样返回，不产生 churn；
+    - 保留数组块之外的所有文本与注释，块内注释会丢失（已知代价）；
+    - 缩进与引号风格跟随文件里已有的块（默认表头 0 缩进、键 2 空格、双引号）；
+    - 文件里原本没有该数组时追加到末尾。
+    """
+    if not isinstance(items, list):
+        raise TomlEditError("items 必须是数组")
     for it in items:
         if not isinstance(it, dict):
-            continue
-        try:
-            w = int(it.get("weight") or 0)
-        except (TypeError, ValueError):
-            w = 0
-        out.append(
-            (
-                str(it.get("identifier") or ""),
-                str(it.get("name") or ""),
-                str(it.get("url") or ""),
-                w,
-            )
-        )
-    return out
+            raise TomlEditError(f"[[{table}]] 的每一项必须是对象")
 
-
-def _detect_menu_quote(text: str) -> bool:
-    """菜单块原用单引号则返回 True，否则（含未检测到）返回 False（用双引号）。"""
-    lines = _split_lines(text)
-    in_menu = False
-    for ln in lines:
-        name = _table_header_name(ln)
-        if name == "menu.main" and ln.strip().startswith("[["):
-            in_menu = True
-            continue
-        if in_menu:
-            if _is_header(ln):
-                in_menu = False
-                continue
-            s = ln.lstrip()
-            if s.startswith(("identifier", "name", "url")):
-                eq = s.find("=")
-                if eq >= 0 and s[eq + 1 :].lstrip().startswith("'"):
-                    return True
-    return False
-
-
-def replace_menu(text: str, items: list[dict]) -> str:
-    """删除所有 [[menu.main]] 块，在文件末尾按 identifier/name/url/weight 重写。
-
-    菜单语义未变时原样返回（不动引号风格、不加空行），避免每次保存都churn。
-    菜单块内的注释会丢失（已知代价；当前 hugo.toml 菜单块内无注释）。
-    """
-    # 幂等：与现有菜单一致则不改动
+    path = _split_table_path(table)
     try:
-        existing = _normalize_menu(tomllib.loads(text).get("menu", {}).get("main", []))
-    except Exception:
-        existing = None
-    new_norm = _normalize_menu(items)
-    if existing is not None and existing == new_norm:
+        existing = _dig_path(tomllib.loads(text), path)
+    except tomllib.TOMLDecodeError as e:
+        raise TomlEditError(f"当前 TOML 已损坏，无法重写 [[{table}]]: line {e.lineno}")
+    if existing is None:
+        existing = []
+    if not isinstance(existing, list):
+        raise TomlEditError(f"{table} 不是数组表，无法重写")
+    want = [("d", norm_value(it)) for it in items]
+    got = [("d", norm_value(it)) for it in existing]
+    if want == got:
         return text
 
-    prefer_single = _detect_menu_quote(text)
-
     lines = _split_lines(text)
-    out: list[str] = []
-    i = 0
-    while i < len(lines):
-        name = _table_header_name(lines[i])
-        if name == "menu.main" and lines[i].strip().startswith("[["):
-            i += 1
-            while i < len(lines) and not _is_header(lines[i]):
-                i += 1
-            while i < len(lines) and lines[i].strip() == "":
-                i += 1
-            continue
-        out.append(lines[i])
-        i += 1
+    spans = _table_array_spans(lines, table)
+    head_indent, key_indent, prefer_single = _detect_array_style(lines, spans)
 
-    body = _join(out).rstrip("\n")
     blocks = []
-    for ident, name, url, weight in new_norm:
-        blocks.append(
-            "[[menu.main]]\n"
-            f"  identifier = {_quote_str(ident, prefer_single)}\n"
-            f"  name = {_quote_str(name, prefer_single)}\n"
-            f"  url = {_quote_str(url, prefer_single)}\n"
-            f"  weight = {weight}\n"
-        )
-    sep = "\n" if body else ""
-    return body + sep + "\n".join(blocks)
+    for it in items:
+        body = [f"{head_indent}[[{table}]]"]
+        for k, v in it.items():
+            body.append(f"{key_indent}{_render_key(k)} = {_render_literal(v, prefer_single, key_indent)}")
+        blocks.append(body)
+
+    insert_at = spans[0][0] if spans else len(lines)
+    out: list[str] = []
+    for i, ln in enumerate(lines):
+        if any(s <= i < e for s, e in spans):
+            continue
+        out.append(ln)
+    # 删块后 insert_at 之前的行数不变（块都在其后）
+    if insert_at > len(out):
+        insert_at = len(out)
+    if insert_at > 0 and out[insert_at - 1].strip() != "":
+        out.insert(insert_at, "")
+        insert_at += 1
+    new_lines: list[str] = []
+    for bi, blk in enumerate(blocks):
+        if bi:
+            new_lines.append("")
+        new_lines.extend(blk)
+    if new_lines and insert_at < len(out) and out[insert_at].strip() != "":
+        new_lines.append("")
+    out[insert_at:insert_at] = new_lines
+    while out and out[-1].strip() == "":
+        out.pop()
+    out.append("")
+    return _join(out)
 
 
 def check(text: str) -> dict:

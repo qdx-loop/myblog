@@ -1,6 +1,6 @@
 # myblog-console — 本地博客控制台
 
-给 `/home/qdx/myblog`（Hugo + PaperMod）用的本机浏览器控制台：写文章、可视化改设置、一键构建校验并提交推送、管理文件、查看 Git、实时预览。
+给 `/home/qdx/myblog`（Hugo + Blowfish）用的本机浏览器控制台：写文章、可视化改设置、一键构建校验并提交推送、管理文件、查看 Git、实时预览。
 
 - 只监听 `127.0.0.1:8787`，无登录（非本机来源与非法 Host 头一律 403）。
 - 零外部依赖安装：优先用系统 `python3`（本机已装 Flask + PyYAML），缺失时 `run.sh` 自建 `.venv` 兜底。前端原生 HTML/CSS/JS，无 CDN、无 npm、无构建步骤。
@@ -24,7 +24,7 @@ PORT=9000 bash console/run.sh  # 换端口
 |---|---|
 | 仪表盘 | 站点信息（标题、baseURL、文章/草稿数、Hugo 版本、分支、最近提交）+ 快捷按钮（新建文章 / 构建校验 / 启动预览） |
 | 文章 | 左侧列表（搜索、仅草稿、按日期排序），右侧 front matter 表单 + CodeMirror Markdown 编辑器 + 实时预览；新建/保存/删除/上传图片；`Ctrl+S` 保存 |
-| 设置 | 表单模式可视化改 `hugo.toml`（保留注释，41 项覆盖站点/显示/首页/搜索/内容输出/Markdown/评论/菜单），或原文模式整文件编辑 + 校验；**全站通告**面板；备份列表可恢复 |
+| 设置 | 通用 TOML 配置编辑器：左侧列出 `config/_default/*.toml`，右侧表单模式按 `[table]` 分组可视化改值（保留注释），或原文模式整文件编辑 + 校验；**全站通告**面板；每个文件独立的备份列表可恢复 |
 | 文件 | 全仓库目录树、按后缀高亮的编辑器、二进制下载、新建/重命名/删除（回收站）、全文搜索（命中行自动定位高亮） |
 | 预览 | 启停 `hugo server`（`127.0.0.1:1313`），内嵌 iframe 看真实站点 |
 | 发布 | 提交信息、范围（仅 posts / 全部）、构建校验选项、演练模式；开始发布 / 连通性测试 / 拉取合并 / 强制推送，带实时日志 |
@@ -39,7 +39,7 @@ PORT=9000 bash console/run.sh  # 换端口
 - 快捷键：`Ctrl+S` 保存、`Ctrl+F` 查找、`Shift+Ctrl+F` 替换、`Ctrl+/` 切换注释、`Ctrl+B` 粗体、`Ctrl+I` 斜体、`Tab`/`Shift+Tab` 缩进。
 - 工具栏：粗体、斜体、标题、行内代码、代码块、链接、图片、无序列表、有序列表、引用、分隔线。
 - 图片可直接拖到编辑器里上传并插入 Markdown；正文下方实时预览与字数统计。
-- 单换行即换行：`hugo.toml` 的 `markup.goldmark.renderer.hardWraps = true`，控制台预览与站点渲染一致（可在设置面板「Markdown 渲染」里关闭）。
+- 单换行即换行：`config/_default/markup.toml` 的 `goldmark.renderer.hardWraps = true`，控制台预览与站点渲染一致（可在设置面板对应分组里关闭）。
 - 文件页搜索命中行会自动选中并短暂高亮；二进制文件显示「不可编辑」+ 下载链接。
 
 ## 全站通告
@@ -59,26 +59,30 @@ PORT=9000 bash console/run.sh  # 换端口
 显示位置是每个页面导航栏下方（`layouts/partials/notice.html` 由 `baseof.html` 调用，样式在 `assets/css/extended/custom.css`）。
 本地预览会立即重建；线上需「发布」后由 Cloudflare Pages 生效。
 
-## 设置面板覆盖的键
+## 通用配置编辑器（config/_default/*.toml）
 
-| 分组 | 键 |
-|---|---|
-| 站点 | `title` `baseURL` `locale` `theme` `languageCode` `defaultContentLanguage` `copyright` `enableRobotsTXT` `enableEmoji` `buildDrafts` |
-| 显示 | `params.author` `defaultTheme` `dateFormat` `ShowReadingTime` `ShowShareButtons` `ShowPostNavLinks` `ShowBreadCrumbs` `comments` `enableSearch` |
-| 首页 | `params.homeInfoParams.Title` `.Content` |
-| 搜索 | `params.search.enable` `.limit`；`params.search.fuseOpts.keys` `threshold` `location` `distance` `isCaseSensitive` |
-| 内容与输出 | `params.mainSections`、`outputs.home`（保留 JSON，否则搜索索引失效） |
-| Markdown 渲染 | `markup.goldmark.renderer.unsafe` `hardWraps` |
-| 评论 Waline | `params.waline.enable` `serverURL` `placeholder` `login` `requiredMeta` `wordLimit` `pageSize` `upload` `emoji` |
-| 导航菜单 | `[[menu.main]]` 的 `identifier` `name` `url` `weight` |
+站点改用 Blowfish 主题后没有根 `hugo.toml`，配置分散在 `config/_default/` 的多个片段里。
+设置页不再维护固定键表，而是**按文件内容动态生成表单**：
 
-表单模式「按表定位、只改值」：未改动的键不写盘、不产生备份；缺省键在首次改动时插入到正确表（如 `[markup.goldmark.renderer]` 不存在则追加整表）。其余未列入表单的配置原样保留，也可用原文模式整体编辑。
+- 左栏固定列出 `hugo.toml`、`params.toml`、`languages.zh-cn.toml`、`menus.zh-cn.toml`、
+  `markup.toml`、`module.toml`（旧版 `hugo.toml` 仅在磁盘上存在时追加），点击切换。
+- 表单模式把解析结果按 `[table]` 分组（根表标签为「根配置」），每个键按值类型生成控件：
+  布尔 → 复选框；整数/小数 → 数字框；字符串 → 文本框（含换行或超长自动换 textarea）；
+  标量数组 → 逗号分隔文本；`[[table]]` 数组表与行内对象数组 → 可增删行的表格；
+  内联表/嵌套数组 → JSON 文本框。
+- 保存只提交**与当前值不同**的键（`values` 数组）与改动的数组表（`arrays`），
+  后端按表定位只替换值字面量，**保留文件里的注释与缩进**；无变化时不写盘、不备份。
+- 原文模式整文件编辑，「校验」只解析不写盘；保存带 `etag`，外部改动导致 409 时可选择覆盖。
+- 每个文件的备份独立列出（`backups/<文件名>.<时间戳>`），恢复前会先备份当前内容。
+
+站点标题读 `config/_default/languages.zh-cn.toml` 的 `title`（`/api/status.site_title`），
+`baseURL` 读 `config/_default/hugo.toml`。
 
 ## 运行期数据（都在仓库外：`~/.config/myblog-console/`）
 
 ```
 config.json   # {"port":8787,"root":"/home/qdx/myblog","github_token":"","trash_keep_days":30}  权限 0600
-backups/      # hugo.toml.<YYYYmmdd-HHMMSS>  每次设置保存前的原文备份
+backups/      # <配置文件名>.<YYYYmmdd-HHMMSS>[-n]  每次配置保存前的原文备份
 trash/        # <UTC时间戳>/<原相对路径>      删除的文件（非永久删除，默认保留 30 天）
 askpass.sh    # 仅当配置了 github_token 时生成，供 HTTPS 推送鉴权
 ```
@@ -117,13 +121,13 @@ python3 -c "import json,pathlib;p=pathlib.Path.home()/'.config/myblog-console/co
 > 「演练模式」用 `git push --dry-run`，走同一鉴权路径但不改远端。
 > 推送成功后由 **Cloudflare Pages** 自动构建部署，通常 1–2 分钟，站点 `https://lssx.de5.net/`。
 
-## 设置面板注意事项
+## 配置编辑器注意事项
 
-- 表单模式「按表定位、只改值」，**保留 `hugo.toml` 里的注释**；值未变化的键不写盘（幂等，无 churn）。
-- 保存前自动备份原文；解析失败一律 400 且**不写盘**；写后还会校验解析值与提交值一致。
-- **菜单**：保存菜单会重写所有 `[[menu.main]]` 块，菜单块**内部的注释会丢失**（当前文件的菜单块内无注释，故无影响）。菜单未变时不重写。
-- 已知历史问题：原 `hugo.toml` 把 `enableSearch` 误写在 `[params.homeInfoParams]` 下（Hugo 实际读 `params.enableSearch`）。控制台在「显示」分组里把它作为 `params.enableSearch` 正确读写；若你从未改过它，面板会显示 `false`（即 `params` 下当前确实没有该键）。改一次即可在 `[params]` 下写入正确位置。
-- 只读展示项 `outputs.home = ["HTML","RSS","JSON"]` 与 `mainSections = ["posts"]`：**搜索索引依赖 JSON 输出，请勿删除**。
+- 表单模式「按表定位、只改值」，**保留文件里的注释**；值未变化的键不写盘（幂等，无 churn）。
+- 保存前自动备份原文；解析失败一律 400 且**不写盘**。
+- **数组表**（`[[main]]`、`[[related.indices]]` 等）保存时整体重写，块**内部的注释会丢失**；
+  语义未变时不重写。行内对象数组（如 `params.author.links`）作为键值写回，保留多行排版。
+- 搜索索引依赖 `config/_default/hugo.toml` 的 `outputs.home` 里的 `JSON`，请勿删除。
 
 ## API 一览
 
@@ -147,10 +151,12 @@ GET  /api/meta                           tags/categories/weights 补全
 POST /api/upload    (multipart file,dir) 上传图片，返回 markdown 语法
 GET  /api/notice                         全站通告当前值（含 etag）
 PUT  /api/notice    {data,etag}          保存通告（写 data/notice.toml，保留注释）
-GET  /api/settings                       设置表单 + 原文 + 菜单 + 只读项
-PUT  /api/settings  {mode:form|raw,...}  保存设置（form 改值/raw 整文件）
-GET  /api/settings/backups               备份列表
-POST /api/settings/restore {name}        恢复备份
+GET  /api/config/list                    配置文件清单（path/label/exists/size/mtime）
+GET  /api/config?path=                   读配置（raw/parsed/etag/mtime/exists）
+PUT  /api/config    {path,values?,arrays?,raw?,etag?}  保存配置（409 冲突检测）
+POST /api/config/validate {raw}          试解析 TOML（不写盘）
+GET  /api/config/backups?file=           某配置文件的备份列表
+POST /api/config/restore {name,path}     恢复备份（先备份当前）
 POST /api/hugo/check {raw}               试解析 TOML（不写盘）
 GET  /api/git/log?limit=                 提交历史
 GET  /api/git/diff?path=&staged=         diff
@@ -173,8 +179,12 @@ B=http://127.0.0.1:8787
 curl -s $B/api/status | jq '{branch,posts,drafts,hugo}'
 
 # 改站点标题（表单模式，保留注释，自动备份）
-curl -s $B/api/settings | jq -c '{mode:"form",values:{title:"我的博客"},menu:.menu}' \
-  | curl -s -X PUT $B/api/settings -H 'Content-Type: application/json' -d @- | jq '.ok'
+ETAG=$(curl -s "$B/api/config?path=config/_default/languages.zh-cn.toml" | jq -r .etag)
+curl -s -X PUT $B/api/config -H 'Content-Type: application/json' -d "{
+  \"path\":\"config/_default/languages.zh-cn.toml\",
+  \"etag\":\"$ETAG\",
+  \"values\":[{\"table\":\"\",\"key\":\"title\",\"value\":\"我的博客\"}]
+}" | jq '.ok'
 
 # 跑一次发布演练（不改远端），然后轮询日志
 JID=$(curl -s -X POST $B/api/job/publish -H 'Content-Type: application/json' \
@@ -189,7 +199,7 @@ console/
 ├── app.py            Flask 应用：路由、校验、任务运行器、预览进程管理
 ├── gitops.py         git 子进程封装 + 传输回退链
 ├── frontmatter.py    YAML front matter 解析/生成（date 保持字符串）
-├── toml_edit.py      hugo.toml 按表定位改值（保留注释）+ 校验
+├── toml_edit.py      TOML 按表定位改值（保留注释）+ 数组表重写 + 校验
 ├── run.sh            启动器
 ├── README.md         本文件
 └── static/

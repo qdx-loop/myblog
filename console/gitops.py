@@ -369,7 +369,16 @@ def build_check(log: Callable[[str], None], force: bool = False) -> int:
 
 
 def hugo_version() -> str:
+    """短版本号，例如 v0.170.1 / v0.162.1+extended（去掉提交哈希）。"""
     rc, out = run(["hugo", "version"], timeout=20)
     if rc != 0:
         return "(hugo 不可用)"
-    return out.split("\n")[0].split(" ", 2)[1] if " " in out else out
+    if " " not in out:
+        return out
+    ver = out.split("\n")[0].split(" ", 2)[1]
+    # 形如 v0.170.1-c8b03de9564cf846...（非 extended 构建会附 Git 哈希）
+    if "-" in ver:
+        head, tail = ver.split("-", 1)
+        if len(tail) >= 7 and all(c in "0123456789abcdef" for c in tail.lower()):
+            ver = head
+    return ver

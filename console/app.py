@@ -51,7 +51,6 @@ CONFIG_FILE = CONFIG_DIR / "config.json"
 BACKUP_DIR = CONFIG_DIR / "backups"
 TRASH_DIR = CONFIG_DIR / "trash"
 
-HUGO_TOML = "hugo.toml"
 SITE_URL = g.SITE_URL
 
 MAX_EDIT_BYTES = 2 * 1024 * 1024  # >2 MiB 视为二进制，不内联编辑
@@ -218,6 +217,9 @@ def start_job(kind: str, fn: Callable[[Job], tuple[str, int] | None]) -> Job:
 app = Flask(__name__, static_folder=str(STATIC), static_url_path="/static")
 app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024
 app.config["JSON_AS_ASCII"] = False
+# 不排序 JSON 键：/api/config 的 parsed 要保持 TOML 文件里的书写顺序，
+# 前端表单按此顺序渲染分组与字段。
+app.json.sort_keys = False
 
 
 @app.before_request
@@ -243,6 +245,7 @@ def _conflict(e: Conflict):
                 "error": "conflict",
                 "current_etag": e.current_etag,
                 "current_content": e.current_content,
+                "current_raw": e.current_content,
             }
         ),
         409,
@@ -713,52 +716,20 @@ def api_upload():
 
 
 # ---------------------------------------------------------------------------
-# 步骤 5 — 设置面板
+# 步骤 5 — 站点配置编辑器（config/_default/*.toml，通用 schema 驱动）
 # ---------------------------------------------------------------------------
-# 表单键 → (表, 键, 类型, 转换函数)
-SETTINGS_MAP: list[tuple[str, str, str, str, Callable]] = [
-    ("title", "", "title", "str", str),
-    ("baseURL", "", "baseURL", "str", str),
-    ("locale", "", "locale", "str", str),
-    ("theme", "", "theme", "str", str),
-    ("copyright", "", "copyright", "str", str),
-    ("languageCode", "", "languageCode", "str", str),
-    ("defaultContentLanguage", "", "defaultContentLanguage", "str", str),
-    ("enableRobotsTXT", "", "enableRobotsTXT", "bool", bool),
-    ("enableEmoji", "", "enableEmoji", "bool", bool),
-    ("buildDrafts", "", "buildDrafts", "bool", bool),
-    ("author", "params", "author", "str", str),
-    ("defaultTheme", "params", "defaultTheme", "str", str),
-    ("dateFormat", "params", "dateFormat", "str", str),
-    ("ShowReadingTime", "params", "ShowReadingTime", "bool", bool),
-    ("ShowShareButtons", "params", "ShowShareButtons", "bool", bool),
-    ("ShowPostNavLinks", "params", "ShowPostNavLinks", "bool", bool),
-    ("ShowBreadCrumbs", "params", "ShowBreadCrumbs", "bool", bool),
-    ("comments", "params", "comments", "bool", bool),
-    ("enableSearch", "params", "enableSearch", "bool", bool),
-    ("mainSections", "params", "mainSections", "array", list),
-    ("homeTitle", "params.homeInfoParams", "Title", "str", str),
-    ("homeContent", "params.homeInfoParams", "Content", "str", str),
-    ("searchEnable", "params.search", "enable", "bool", bool),
-    ("searchLimit", "params.search", "limit", "int", int),
-    ("fuseKeys", "params.search.fuseOpts", "keys", "array", list),
-    ("fuseThreshold", "params.search.fuseOpts", "threshold", "float", float),
-    ("fuseLocation", "params.search.fuseOpts", "location", "int", int),
-    ("fuseDistance", "params.search.fuseOpts", "distance", "int", int),
-    ("fuseCaseSensitive", "params.search.fuseOpts", "isCaseSensitive", "bool", bool),
-    ("walineEnable", "params.waline", "enable", "bool", bool),
-    ("walineServer", "params.waline", "serverURL", "str", str),
-    ("walinePlaceholder", "params.waline", "placeholder", "str", str),
-    ("walineLogin", "params.waline", "login", "str", str),
-    ("walineRequiredMeta", "params.waline", "requiredMeta", "array", list),
-    ("walineWordLimit", "params.waline", "wordLimit", "int", int),
-    ("walinePageSize", "params.waline", "pageSize", "int", int),
-    ("walineUpload", "params.waline", "upload", "bool", bool),
-    ("walineEmoji", "params.waline", "emoji", "bool", bool),
-    ("goldmarkUnsafe", "markup.goldmark.renderer", "unsafe", "bool", bool),
-    ("goldmarkHardWraps", "markup.goldmark.renderer", "hardWraps", "bool", bool),
-    ("outputsHome", "outputs", "home", "array", list),
+# 固定顺序；不存在的文件也会列出（exists=false），只有旧版 hugo.toml 例外。
+CONFIG_FILES: list[tuple[str, str]] = [
+    ("config/_default/hugo.toml", "站点基础 hugo.toml"),
+    ("config/_default/params.toml", "主题参数 params.toml"),
+    ("config/_default/languages.zh-cn.toml", "语言与作者 languages.zh-cn.toml"),
+    ("config/_default/menus.zh-cn.toml", "导航菜单 menus.zh-cn.toml"),
+    ("config/_default/markup.toml", "Markdown 渲染 markup.toml"),
+    ("config/_default/module.toml", "模块 module.toml"),
 ]
+LEGACY_CONFIG_FILE = ("hugo.toml", "旧版 hugo.toml（迁移前）")
+LANGUAGE_FILE = "config/_default/languages.zh-cn.toml"
+_BACKUP_NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
 def _dig(parsed: dict, table: str, key: str):
@@ -773,161 +744,220 @@ def _dig(parsed: dict, table: str, key: str):
     return None
 
 
-def _read_toml() -> tuple[str, dict]:
-    p = resolve(HUGO_TOML)
+def _config_entries() -> list[tuple[str, str]]:
+    """固定列表 + 旧版 hugo.toml（仅当它还在磁盘上）。"""
+    entries = list(CONFIG_FILES)
+    rel = LEGACY_CONFIG_FILE[0]
+    try:
+        if resolve(rel).is_file():
+            entries.append(LEGACY_CONFIG_FILE)
+    except BadPath:
+        pass
+    return entries
+
+
+def _config_rel(path) -> str:
+    """把请求里的 path 校验成允许编辑的配置文件相对路径。"""
+    if not isinstance(path, str):
+        raise ApiError("path 必须是字符串")
+    rel = path.strip().replace("\\", "/").lstrip("/")
+    allowed = {p for p, _ in _config_entries()}
+    if rel not in allowed:
+        raise ApiError("只能编辑配置文件：" + "、".join(sorted(allowed)))
+    resolve(rel)  # 再过一遍唯一路径入口
+    return rel
+
+
+def _config_parse(rel: str, raw: str) -> dict:
+    try:
+        parsed = tomllib.loads(raw)
+    except tomllib.TOMLDecodeError as e:
+        raise ApiError(f"{rel} 解析失败: line {e.lineno} col {e.colno}: {e.msg}")
+    if not isinstance(parsed, dict):
+        raise ApiError(f"{rel} 的顶层不是表")
+    return parsed
+
+
+def _config_read(rel: str) -> tuple[str, dict, str | None, int]:
+    """返回 (raw, parsed, etag, mtime)；文件不存在时 raw='' etag=None。"""
+    p = resolve(rel)
     if not p.is_file():
-        raise ApiError("找不到 hugo.toml", 404)
-    raw = p.read_text(encoding="utf-8")
-    parsed = tomllib.loads(raw)
-    return raw, parsed
+        return "", {}, None, 0
+    data = p.read_bytes()
+    return (
+        data.decode("utf-8", errors="replace"),
+        _config_parse(rel, data.decode("utf-8", errors="replace")),
+        etag_of(data),
+        int(p.stat().st_mtime),
+    )
 
 
-def _build_form(parsed: dict) -> dict:
-    form = {}
-    for fk, table, key, kind, conv in SETTINGS_MAP:
-        v = _dig(parsed, table, key)
-        if v is None:
-            v = {"str": "", "bool": False, "int": 0, "float": 0.0, "array": []}[kind]
-        form[fk] = v
-    return form
+def _config_backup(rel: str, data: bytes) -> str | None:
+    """把旧文件存到 ~/.config/myblog-console/backups/<basename>.<时间戳>。"""
+    if not data:
+        return None
+    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    base = rel.rsplit("/", 1)[-1]
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    target = BACKUP_DIR / f"{base}.{stamp}"
+    n = 1
+    while target.exists():  # 同一秒多次保存：加序号，绝不覆盖旧备份
+        target = BACKUP_DIR / f"{base}.{stamp}-{n}"
+        n += 1
+    target.write_bytes(data)
+    return target.name
 
 
-def _build_menu(parsed: dict) -> list[dict]:
-    items = _dig(parsed, "menu", "main") or []
+@app.get("/api/config/list")
+def api_config_list():
     out = []
-    for it in items:
-        if isinstance(it, dict):
-            out.append(
-                {
-                    "identifier": str(it.get("identifier", "")),
-                    "name": str(it.get("name", "")),
-                    "url": str(it.get("url", "")),
-                    "weight": it.get("weight", 0),
-                }
-            )
-    return out
+    for rel, label in _config_entries():
+        p = resolve(rel)
+        st = p.stat() if p.is_file() else None
+        out.append(
+            {
+                "path": rel,
+                "label": label,
+                "exists": st is not None,
+                "size": int(st.st_size) if st else 0,
+                "mtime": int(st.st_mtime) if st else 0,
+            }
+        )
+    return jsonify({"files": out})
 
 
-@app.get("/api/settings")
-def api_settings_get():
-    raw, parsed = _read_toml()
+@app.get("/api/config")
+def api_config_get():
+    rel = _config_rel(_arg("path", ""))
+    raw, parsed, etag, mtime = _config_read(rel)
     return jsonify(
         {
+            "path": rel,
             "raw": raw,
             "parsed": parsed,
-            "form": _build_form(parsed),
-            "menu": _build_menu(parsed),
-            "readonly": {
-                "outputs.home": _dig(parsed, "outputs", "home") or [],
-                "mainSections": _dig(parsed, "params", "mainSections") or [],
-            },
+            "etag": etag,
+            "mtime": mtime,
+            "exists": etag is not None,
         }
     )
 
 
-def _norm_value(kind: str, conv, v):
-    """把表单值与解析值归一到同一可比形式。"""
-    if kind == "array":
-        return [str(x) for x in (v or [])]
-    if kind == "bool":
-        return bool(v)
-    if kind in ("int", "float"):
+def _apply_values(rel: str, text: str, values) -> str:
+    """values = [{"table","key","value"}]；只写入与当前解析值不同的项。"""
+    if not isinstance(values, list):
+        raise ApiError('values 必须是 {"table","key","value"} 数组')
+    current = _config_parse(rel, text)
+    for item in values:
+        if not isinstance(item, dict):
+            raise ApiError("values 的每一项必须是对象")
+        key = item.get("key")
+        if not isinstance(key, str) or not key or "." in key:
+            raise ApiError(f"values 项的 key 非法：{key!r}")
+        table = item.get("table")
+        table = "" if table is None else str(table)
+        if "value" not in item:
+            raise ApiError(f"values 项 {key} 缺少 value")
+        value = item["value"]
+        got = _dig(current, table, key)
+        if got is not None and te.norm_value(got) == te.norm_value(value):
+            continue  # 值未变：不写盘、不搬动键、不产生 churn
         try:
-            return conv(v)
-        except (ValueError, TypeError):
-            return v
-    return "" if v is None else str(v)
-
-
-def _apply_form(raw: str, values: dict, menu) -> str:
-    try:
-        current = tomllib.loads(raw)
-    except tomllib.TOMLDecodeError as e:
-        raise ApiError(f"当前 hugo.toml 已损坏，无法表单写入: line {e.lineno}: {e.msg}")
-    t = raw
-    for fk, table, key, kind, conv in SETTINGS_MAP:
-        if fk not in values:
-            continue
-        want = _norm_value(kind, conv, values[fk])
-        got = _norm_value(kind, conv, _dig(current, table, key))
-        if want == got:
-            # 值未变：跳过写入，避免把误置于别处的键搬动或churn
-            continue
-        v = values[fk]
-        try:
-            if kind == "array":
-                t = te.set_array(t, table, key, [str(x) for x in (v or [])])
-            else:
-                t = te.set_value(t, table, key, conv(v))
+            text = te.set_value(text, table, key, value)
         except te.TomlEditError as e:
-            raise ApiError(f"设置写入失败（{fk}）：{e}")
+            raise ApiError(f"{('[' + table + '] ') if table else ''}{key} 写入失败：{e}")
         except (ValueError, TypeError) as e:
-            raise ApiError(f"设置 {fk} 的值非法：{e}")
-    if menu is not None:
-        if not isinstance(menu, list):
-            raise ApiError("menu 必须是数组")
-        t = te.replace_menu(t, menu)
-    return t
+            raise ApiError(f"{key} 的值非法：{e}")
+        current = _config_parse(rel, text)
+    return text
 
 
-def _backup_hugo_toml() -> str:
-    p = resolve(HUGO_TOML)
-    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
-    name = f"hugo.toml.{datetime.now().strftime('%Y%m%d-%H%M%S')}"
-    (BACKUP_DIR / name).write_bytes(p.read_bytes())
-    return name
+def _apply_arrays(rel: str, text: str, arrays) -> str:
+    """arrays = {"main": [{...}, ...]} → 整体重写 [[main]] 数组表。"""
+    if not isinstance(arrays, dict):
+        raise ApiError("arrays 必须是 {表名: [对象]} 对象")
+    for table, items in arrays.items():
+        if not isinstance(table, str) or not table.strip():
+            raise ApiError("arrays 的键必须是非空表名")
+        if not isinstance(items, list) or any(not isinstance(it, dict) for it in items):
+            raise ApiError(f"arrays[{table}] 必须是对象数组")
+        try:
+            text = te.set_table_array(text, table.strip(), items)
+        except te.TomlEditError as e:
+            raise ApiError(f"[[{table}]] 写入失败：{e}")
+    return text
 
 
-def _verify_form(parsed: dict, values: dict) -> None:
-    """写后校验：解析出的每个提交键值必须与提交值一致，防止正则改错行。
-
-    注意：_apply_form 跳过了未变化的键，所以这里也只校验真正写入的键。
-    """
-    for fk, table, key, kind, conv in SETTINGS_MAP:
-        if fk not in values:
-            continue
-        want_v = _norm_value(kind, conv, values[fk])
-        got_v = _norm_value(kind, conv, _dig(parsed, table, key))
-        if want_v != got_v:
-            raise ApiError(f"设置校验失败：{fk} 期望 {want_v!r} 实际 {got_v!r}")
-
-
-@app.put("/api/settings")
-def api_settings_put():
+@app.put("/api/config")
+def api_config_put():
     body = _json()
-    mode = body.get("mode", "form")
-    raw, _ = _read_toml()
+    rel = _config_rel(body.get("path"))
+    p = resolve(rel)
 
-    if mode == "raw":
-        new_text = body.get("raw", "")
-        if not isinstance(new_text, str):
-            raise ApiError("raw 必须是字符串")
-        values, menu = None, None
-    elif mode == "form":
-        values = body.get("values")
-        if not isinstance(values, dict):
-            raise ApiError("values 必须是对象")
-        menu = body.get("menu")
-        new_text = _apply_form(raw, values, menu)
-    else:
-        raise ApiError("mode 必须是 form 或 raw")
+    exists = p.is_file()
+    old_bytes = p.read_bytes() if exists else b""
+    raw = old_bytes.decode("utf-8", errors="replace")
+    want = body.get("etag")
+    if want is not None and exists and want != etag_of(old_bytes):
+        raise Conflict(etag_of(old_bytes), raw)
 
-    try:
-        parsed = te.check(new_text)
-    except tomllib.TOMLDecodeError as e:
-        raise ApiError(f"TOML 解析失败: line {e.lineno} col {e.colno}: {e.msg}")
+    values = body.get("values")
+    arrays = body.get("arrays")
+    new_raw = body.get("raw")
+    if values is None and arrays is None and new_raw is None:
+        raise ApiError("至少提供 values / arrays / raw 之一")
+    if new_raw is not None and (values is not None or arrays is not None):
+        raise ApiError("raw 不能与 values/arrays 同时提交")
+    if new_raw is not None and not isinstance(new_raw, str):
+        raise ApiError("raw 必须是字符串")
 
-    if values is not None:
-        _verify_form(parsed, values)
+    text = new_raw if new_raw is not None else raw
+    if new_raw is None:
+        if values is not None:
+            text = _apply_values(rel, text, values)
+        if arrays is not None:
+            text = _apply_arrays(rel, text, arrays)
 
-    if new_text == raw:
+    parsed = _config_parse(rel, text)  # 解析失败 → 400，且不写盘
+
+    new_bytes = text.encode("utf-8")
+    if new_bytes == old_bytes:
         # 完全无变化：不备份、不写盘
-        return jsonify({"ok": True, "raw": raw, "parsed": parsed, "backup": None})
+        return jsonify(
+            {
+                "ok": True,
+                "path": rel,
+                "raw": raw,
+                "parsed": parsed,
+                "etag": etag_of(old_bytes) if exists else None,
+                "backup": None,
+            }
+        )
 
-    backup = _backup_hugo_toml()
-    p = resolve(HUGO_TOML)
-    atomic_write(p, new_text.encode("utf-8"))
-    return jsonify({"ok": True, "raw": new_text, "parsed": parsed, "backup": backup})
+    backup = _config_backup(rel, old_bytes)
+    atomic_write(p, new_bytes)
+    return jsonify(
+        {
+            "ok": True,
+            "path": rel,
+            "raw": text,
+            "parsed": parsed,
+            "etag": etag_of(new_bytes),
+            "backup": backup,
+        }
+    )
+
+
+@app.post("/api/config/validate")
+def api_config_validate():
+    body = _json()
+    raw = body.get("raw", "")
+    if not isinstance(raw, str):
+        raise ApiError("raw 必须是字符串")
+    try:
+        tomllib.loads(raw)
+        return jsonify({"ok": True, "error": ""})
+    except tomllib.TOMLDecodeError as e:
+        return jsonify({"ok": False, "error": f"line {e.lineno} col {e.colno}: {e.msg}"})
 
 
 # ---------------------------------------------------------------------------
@@ -1048,34 +1078,63 @@ dismissible = true
 """
 
 
-@app.get("/api/settings/backups")
-def api_settings_backups():
+@app.get("/api/config/backups")
+def api_config_backups():
+    base = _arg("file", "")
+    if not isinstance(base, str) or not base.strip():
+        raise ApiError("file 必须是配置文件名（如 params.toml）")
+    base = base.strip().rsplit("/", 1)[-1]
+    if not _BACKUP_NAME_RE.match(base) or base in {".", ".."} or not base.endswith(".toml"):
+        raise BadPath("非法文件名")
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
     out = []
-    for p in sorted(BACKUP_DIR.glob("hugo.toml.*"), reverse=True):
+    for p in sorted(BACKUP_DIR.glob(base + ".*"), reverse=True):
+        if not p.is_file():
+            continue
         st = p.stat()
         out.append({"name": p.name, "size": st.st_size, "mtime": int(st.st_mtime)})
     return jsonify(out)
 
 
-@app.post("/api/settings/restore")
-def api_settings_restore():
+@app.post("/api/config/restore")
+def api_config_restore():
     body = _json()
     name = body.get("name", "")
-    if "/" in name or "\\" in name or name in {".", ".."} or not name.startswith("hugo.toml."):
+    if not isinstance(name, str) or not _BACKUP_NAME_RE.match(name) or name in {".", ".."}:
         raise BadPath("非法备份名")
+    rel = _config_rel(body.get("path"))
     src = BACKUP_DIR / name
     if not src.is_file():
         raise ApiError("备份不存在", 404)
-    _backup_hugo_toml()  # 先备份当前
-    raw = src.read_text(encoding="utf-8")
-    try:
-        parsed = tomllib.loads(raw)
-    except tomllib.TOMLDecodeError as e:
-        raise ApiError(f"备份文件损坏: {e}")
-    p = resolve(HUGO_TOML)
-    atomic_write(p, raw.encode("utf-8"))
-    return jsonify({"ok": True, "raw": raw, "parsed": parsed})
+    if not name.startswith(rel.rsplit("/", 1)[-1] + "."):
+        raise ApiError("备份与该配置文件不匹配")
+    data = src.read_bytes()
+    parsed = _config_parse(rel, data.decode("utf-8", errors="replace"))  # 备份损坏 → 400
+    p = resolve(rel)
+    old = p.read_bytes() if p.is_file() else b""
+    if data == old:
+        return jsonify(
+            {
+                "ok": True,
+                "path": rel,
+                "raw": data.decode("utf-8", errors="replace"),
+                "parsed": parsed,
+                "etag": etag_of(old) if old else None,
+                "backup": None,
+            }
+        )
+    backup = _config_backup(rel, old)  # 先备份当前
+    atomic_write(p, data)
+    return jsonify(
+        {
+            "ok": True,
+            "path": rel,
+            "raw": data.decode("utf-8", errors="replace"),
+            "parsed": parsed,
+            "etag": etag_of(data),
+            "backup": backup,
+        }
+    )
 
 
 @app.post("/api/hugo/check")
@@ -1109,8 +1168,9 @@ def api_status():
     lc = g.log_recent(1)
     title = ""
     try:
-        _, parsed = _read_toml()
-        title = parsed.get("title", "")
+        _, parsed, _, _ = _config_read(LANGUAGE_FILE)
+        t = parsed.get("title", "")
+        title = t if isinstance(t, str) else ""
     except Exception:
         pass
     return jsonify(

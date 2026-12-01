@@ -816,41 +816,77 @@ pre.log-sm { max-height: 100%; min-height: 120px; }
 .commit-line .date { font-family: var(--mono); color: var(--muted); font-size: 12px; }
 
 /* ============================================================
-   设置
+   设置 — 通用配置文件编辑器
    ============================================================ */
+.cfg-layout {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.cfg-files { margin: 0; align-self: stretch; }
+.cfg-file-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cfg-file {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "label size" "path path";
+  gap: 2px 8px;
+  text-align: left;
+  padding: 8px 10px;
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  color: var(--fg-dim);
+  cursor: pointer;
+  font: inherit;
+}
+.cfg-file:hover { background: var(--hover); border-color: #3b424d; color: var(--fg); }
+.cfg-file.is-active {
+  background: var(--accent-soft);
+  border-color: rgba(59, 130, 246, 0.5);
+  color: #dce9ff;
+}
+.cfg-file.is-missing { opacity: 0.6; }
+.cfg-file-label { grid-area: label; font-size: 12.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.cfg-file-path { grid-area: path; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cfg-file-size { grid-area: size; font-family: var(--mono); font-size: 11px; color: var(--muted); align-self: start; }
+.cfg-main { min-width: 0; }
+.cfg-current {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  min-height: 24px;
+}
+.cfg-current .path-label { font-size: 12.5px; }
 .set-group { margin-bottom: 12px; }
-.set-group > h2 {
+.set-group > h2,
+.set-group > .panel-head h2 {
   display: flex;
   align-items: baseline;
   gap: 8px;
   margin-bottom: 12px;
 }
-.set-group > h2 span { font-size: 11.5px; color: var(--muted); font-weight: 400; }
+.set-group > h2 span { font-size: 13px; }
+.set-group > h2 small,
+.set-group > .panel-head h2 small { font-size: 11.5px; color: var(--muted); font-weight: 400; font-family: var(--mono); }
 .set-rows { display: flex; flex-direction: column; gap: 10px; }
 .set-row {
   display: grid;
-  grid-template-columns: 168px minmax(0, 1fr);
+  grid-template-columns: 188px minmax(0, 1fr);
   gap: 12px;
   align-items: center;
 }
-.set-row > .row-label { font-size: 12.5px; color: var(--fg-dim); min-width: 0; }
-.set-row > .row-label small { display: block; color: var(--muted); font-size: 11px; font-family: var(--mono); }
+.set-row > .row-label { font-size: 12.5px; color: var(--fg-dim); min-width: 0; font-family: var(--mono); word-break: break-all; }
+.set-row > .row-label small { display: block; color: var(--muted); font-size: 11px; font-family: var(--sans); }
 .set-row .control { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .set-row .control .input { flex: 1 1 auto; max-width: 620px; }
-.set-row .control .textarea { max-width: 620px; }
-.set-row.is-switch { grid-template-columns: 168px auto; }
-.readonly-block {
-  font-family: var(--mono);
-  font-size: 12.5px;
-  background: var(--code-bg);
-  border: 1px solid var(--border);
-  border-radius: var(--r-sm);
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  word-break: break-all;
-}
+.set-row .control .textarea { flex: 1 1 auto; max-width: 620px; }
+.set-row.is-switch { grid-template-columns: 188px auto; }
+.set-row .control .cfg-num { max-width: 160px; }
+.aot-table { margin-bottom: 4px; }
+.aot-table .col-act { width: 1%; white-space: nowrap; }
 .action-bar {
   position: sticky;
   bottom: 0;
@@ -859,14 +895,13 @@ pre.log-sm { max-height: 100%; min-height: 120px; }
   gap: 10px;
   flex-wrap: wrap;
   padding: 10px 12px;
-  margin-top: 2px;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--r);
   box-shadow: 0 -8px 20px rgba(0, 0, 0, 0.35);
 }
+.cfg-main > .action-bar { margin-bottom: 12px; }
 .action-bar .muted { font-size: 12.5px; }
-#set-menu .menu-weight { max-width: 70px; text-align: right; }
 
 /* ============================================================
    文件树 / 搜索结果
@@ -1224,6 +1259,8 @@ pre.log-sm { max-height: 100%; min-height: 120px; }
   .field-grid { grid-template-columns: minmax(0, 1fr); }
   .span-2, .span-3 { grid-column: span 1; }
   .set-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .cfg-layout { grid-template-columns: minmax(0, 1fr); }
+  .cfg-file { grid-template-columns: minmax(0, 1fr) auto; }
   .action-bar { margin: 0; position: static; }
 }
 

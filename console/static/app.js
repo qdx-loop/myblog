@@ -736,10 +736,7 @@ const STATE = {
   status: null,
   siteUrl: "",
   preview: { running: false, url: "" },
-  settings: null,
   notice: null,
-  settingsMode: "form",
-  settingsFilled: false,
   meta: { tags: [], categories: [], weights: [] },
   posts: [],
   postsLoaded: false,
@@ -885,14 +882,13 @@ async function loadDashboard() {
   grid.appendChild(statCard("加载中", "…", { muted: true }));
 
   const st = STATE.status || (await refreshStatus());
-  const settings = await api("GET", "/api/settings").catch(() => null);
-  if (settings) STATE.settings = settings;
+  const base = await api("GET", "/api/config?path=config/_default/hugo.toml").catch(() => null);
+  const baseUrl = (base && base.parsed && base.parsed.baseURL) || st.site_url || "";
 
-  const form = (settings && settings.form) || {};
   clearNode(grid);
   grid.append(
-    statCard("站点标题", form.title || "—", { title: form.baseURL || "" }),
-    statCard("站点地址", form.baseURL || st.site_url || "—", { mono: true }),
+    statCard("站点标题", st.site_title || "—", { title: baseUrl }),
+    statCard("站点地址", baseUrl || "—", { mono: true }),
     statCard("文章 / 草稿", `${st.posts ?? 0} / ${st.drafts ?? 0}`),
     statCard("Hugo 版本", st.hugo || "—", { mono: true }),
     statCard("分支", st.branch || "—", { mono: true }),
@@ -1231,240 +1227,537 @@ async function copyCurrentPath() {
 }
 
 /* ------------------------------------------------------------
-   10. 设置
+   10. 设置 — 通用 TOML 配置编辑器（config/_default/*.toml）
    ------------------------------------------------------------ */
-const SET_GROUPS = [
-  {
-    title: "站点",
-    fields: [
-      { key: "title", label: "站点标题", type: "text" },
-      { key: "baseURL", label: "站点地址", type: "text", mono: true },
-      { key: "locale", label: "语言 locale", type: "text", mono: true },
-      { key: "theme", label: "主题", type: "text", mono: true },
-      { key: "languageCode", label: "languageCode", type: "text", mono: true, hint: "如 zh-cn" },
-      { key: "defaultContentLanguage", label: "默认内容语言", type: "text", mono: true },
-      { key: "copyright", label: "版权信息", type: "text" },
-      { key: "enableRobotsTXT", label: "生成 robots.txt", type: "bool" },
-      { key: "enableEmoji", label: "启用 emoji 短代码", type: "bool" },
-      { key: "buildDrafts", label: "构建时包含草稿", type: "bool" },
-    ],
-  },
-  {
-    title: "显示",
-    fields: [
-      { key: "author", label: "作者", type: "text" },
-      { key: "defaultTheme", label: "默认主题", type: "select", options: ["dark", "light", "auto"] },
-      { key: "dateFormat", label: "日期格式", type: "text", mono: true },
-      { key: "ShowReadingTime", label: "显示阅读时长", type: "bool" },
-      { key: "ShowShareButtons", label: "显示分享按钮", type: "bool" },
-      { key: "ShowPostNavLinks", label: "文章间导航", type: "bool" },
-      { key: "ShowBreadCrumbs", label: "显示面包屑", type: "bool" },
-      { key: "comments", label: "开启评论", type: "bool" },
-      { key: "enableSearch", label: "启用搜索（params）", type: "bool" },
-    ],
-  },
-  {
-    title: "首页",
-    fields: [
-      { key: "homeTitle", label: "首页标题", type: "text" },
-      { key: "homeContent", label: "首页正文", type: "textarea" },
-    ],
-  },
-  {
-    title: "搜索",
-    fields: [
-      { key: "searchEnable", label: "启用搜索", type: "bool" },
-      { key: "searchLimit", label: "结果条数", type: "number", step: "1" },
-      { key: "fuseKeys", label: "匹配字段", type: "list", hint: "逗号分隔" },
-      { key: "fuseThreshold", label: "阈值 threshold", type: "number", step: "0.05" },
-      { key: "fuseLocation", label: "位置 location", type: "number", step: "1" },
-      { key: "fuseDistance", label: "距离 distance", type: "number", step: "1" },
-      { key: "fuseCaseSensitive", label: "区分大小写", type: "bool" },
-    ],
-  },
-  {
-    title: "内容与输出",
-    note: "搜索索引依赖 JSON 输出：outputs.home 里请保留 JSON，否则搜索页会失效。",
-    fields: [
-      { key: "mainSections", label: "主要内容目录", type: "list", hint: "默认 posts，逗号分隔" },
-      { key: "outputsHome", label: "首页输出格式", type: "list", hint: "HTML, RSS, JSON（逗号分隔）" },
-    ],
-  },
-  {
-    title: "Markdown 渲染",
-    fields: [
-      { key: "goldmarkUnsafe", label: "允许原始 HTML", type: "bool", hint: "正文里直接写 HTML 标签时需要" },
-      { key: "goldmarkHardWraps", label: "单换行即断行", type: "bool", hint: "回车渲染为 <br>" },
-    ],
-  },
-  {
-    title: "评论 Waline",
-    fields: [
-      { key: "walineEnable", label: "启用 Waline", type: "bool" },
-      { key: "walineServer", label: "服务地址", type: "text", mono: true },
-      { key: "walinePlaceholder", label: "输入框提示", type: "text" },
-      { key: "walineLogin", label: "登录方式", type: "select", options: ["enable", "disable", "force"] },
-      { key: "walineRequiredMeta", label: "必填项", type: "list", hint: "如 nick, mail" },
-      { key: "walineWordLimit", label: "字数限制", type: "number", step: "1" },
-      { key: "walinePageSize", label: "每页条数", type: "number", step: "1" },
-      { key: "walineUpload", label: "允许上传图片", type: "bool" },
-      { key: "walineEmoji", label: "允许表情", type: "bool" },
-    ],
-  },
-];
+const ROOT_TABLE_LABEL = "根配置";
+const KIND_LABEL = {
+  bool: "布尔",
+  int: "整数",
+  float: "小数",
+  str: "字符串",
+  list: "数组（逗号分隔）",
+  rows: "对象数组",
+  json: "JSON",
+};
 
-const setInputs = new Map();
+/** 当前渲染出的字段：{mode,table,key,kind,model,read(),snap()} */
+let cfgFields = [];
 
-function buildSettingField(field) {
-  const row = make("div", `set-row ${field.type === "bool" ? "is-switch" : ""}`);
+/** 值类型：bool / int / float / str / list（标量数组）/ rows（对象数组）/ json / table */
+function valueKind(value) {
+  if (typeof value === "boolean") return "bool";
+  if (typeof value === "number") return Number.isInteger(value) ? "int" : "float";
+  if (typeof value === "string") return "str";
+  if (Array.isArray(value)) {
+    if (!value.length) return "list";
+    if (value.every((v) => v !== null && typeof v === "object" && !Array.isArray(v))) return "rows";
+    if (value.every((v) => v === null || ["boolean", "number", "string"].includes(typeof v))) return "list";
+    return "json";
+  }
+  if (value !== null && typeof value === "object") return "table";
+  return "json";
+}
+
+/** 扫出原文里的 [table] 与 [[array]] 名，用来区分真表 / 内联表 */
+function rawTableNames(raw) {
+  const tables = new Set();
+  const arrays = new Set();
+  for (const line of String(raw || "").split("\n")) {
+    const a = /^\s*\[\[\s*(.+?)\s*\]\]\s*(?:#.*)?$/.exec(line);
+    if (a) {
+      arrays.add(a[1].replace(/\s+/g, ""));
+      continue;
+    }
+    const t = /^\s*\[\s*([^\[\]]+?)\s*\]\s*(?:#.*)?$/.exec(line);
+    if (t) tables.add(t[1].replace(/\s+/g, ""));
+  }
+  return { tables, arrays };
+}
+
+/** 按文件书写顺序把解析结果摊平成条目流 */
+function flattenConfig(node, prefix, names, out) {
+  for (const [key, value] of Object.entries(node || {})) {
+    const path = prefix ? `${prefix}.${key}` : key;
+    const kind = valueKind(value);
+    if (kind === "table" && names.tables.has(path)) {
+      out.push({ type: "table", table: path });
+      flattenConfig(value, path, names, out);
+    } else if (kind === "rows") {
+      // [[table]] 数组表整体重写；行内对象数组（如 params.author.links）作为键值写回
+      out.push(
+        names.arrays.has(path)
+          ? { type: "block", mode: "arrays", table: path, key: null, items: value }
+          : { type: "block", mode: "values", table: prefix, key, items: value }
+      );
+    } else if (kind === "table") {
+      // 内联表：整体当 JSON 值编辑，写回时仍是 `key = { ... }`
+      out.push({ type: "value", table: prefix, key, value, kind: "json" });
+    } else {
+      out.push({ type: "value", table: prefix, key, value, kind });
+    }
+  }
+  return out;
+}
+
+/** 条目流 → 面板：每个真表一个面板（根表在前），空面板丢弃 */
+function configPanels(entries) {
+  const panels = [];
+  let cur = { table: "", title: ROOT_TABLE_LABEL, rows: [], blocks: [] };
+  panels.push(cur);
+  for (const e of entries) {
+    if (e.type === "table") {
+      cur = { table: e.table, title: e.table, rows: [], blocks: [] };
+      panels.push(cur);
+    } else if (e.type === "block") cur.blocks.push(e);
+    else cur.rows.push(e);
+  }
+  return panels.filter((p) => p.rows.length || p.blocks.length);
+}
+
+/** TOML 值深比较（数字不区分 int/float，与后端 norm_value 一致） */
+function sameValue(a, b) {
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => sameValue(v, b[i]));
+  }
+  if (a && b && typeof a === "object" && typeof b === "object") {
+    const ka = Object.keys(a);
+    const kb = Object.keys(b);
+    return ka.length === kb.length && ka.every((k) => sameValue(a[k], b[k]));
+  }
+  return a === b;
+}
+
+
+/** 配置文件列表 + 当前文件的表单/原文编辑状态 */
+const CFG = {
+  files: [],
+  path: "",
+  data: null,
+  snapshot: "",
+  mode: "form",
+  loaded: false,
+};
+
+function cfgBaseName(path) {
+  return String(path || "").split("/").pop() || "";
+}
+
+function renderConfigFiles() {
+  const ul = $("set-files");
+  clearNode(ul);
+  if (!CFG.files.length) {
+    ul.appendChild(make("li", "list-empty", "没有找到配置文件"));
+    return;
+  }
+  for (const f of CFG.files) {
+    const li = make("li");
+    const btn = make("button", "cfg-file" + (f.path === CFG.path ? " is-active" : ""));
+    btn.type = "button";
+    btn.appendChild(make("span", "cfg-file-label", f.label));
+    btn.appendChild(make("span", "cfg-file-path mono", f.path));
+    btn.appendChild(
+      make(
+        "span",
+        "cfg-file-size",
+        f.exists ? formatSize(f.size) : "不存在"
+      )
+    );
+    if (!f.exists) btn.classList.add("is-missing");
+    btn.addEventListener("click", () => {
+      if (f.path === CFG.path) return;
+      if (updateConfigDirty()) {
+        switchConfigFile(f.path);
+        return;
+      }
+      guard(() => openConfigFile(f.path));
+    });
+    li.appendChild(btn);
+    ul.appendChild(li);
+  }
+}
+
+/** 有未保存改动时切换文件：先问一句 */
+async function switchConfigFile(path) {
+  const res = await confirmDialog(
+    "有未保存的改动",
+    `${CFG.path} 还有未保存的改动。\n丢弃改动并打开 ${path} 吗？`,
+    { okText: "丢弃并打开", cancelText: "留在当前文件", danger: true }
+  );
+  if (!res.ok) return;
+  await openConfigFile(path);
+}
+
+/** 单个值字段 → set-row（label + 控件） */
+function buildValueRow(entry) {
+  const row = make("div", `set-row ${entry.kind === "bool" ? "is-switch" : ""}`);
   const label = make("div", "row-label");
-  label.appendChild(make("span", "", field.label));
-  label.appendChild(make("small", "", field.key));
+  label.appendChild(make("span", "", entry.key));
+  label.appendChild(make("small", "", KIND_LABEL[entry.kind] || entry.kind));
   row.appendChild(label);
 
   const control = make("div", "control");
-  let input;
-  if (field.type === "bool") {
-    const check = make("label", "check");
-    input = make("input");
+  const field = { mode: "values", table: entry.table, key: entry.key, kind: entry.kind, model: entry.value };
+
+  if (entry.kind === "bool") {
+    const wrap = make("label", "check");
+    const input = make("input");
     input.type = "checkbox";
-    check.append(input, make("span", "", field.hint || "启用"));
-    control.appendChild(check);
-  } else if (field.type === "select") {
-    input = make("select");
-    for (const opt of field.options) {
-      const o = make("option", "", opt);
-      o.value = opt;
-      input.appendChild(o);
-    }
+    input.checked = !!entry.value;
+    const hint = make("span", "", entry.value ? "true" : "false");
+    wrap.append(input, hint);
+    control.appendChild(wrap);
+    field.read = () => input.checked;
+    input.addEventListener("change", () => {
+      hint.textContent = input.checked ? "true" : "false";
+    });
+  } else if (entry.kind === "int" || entry.kind === "float") {
+    const input = make("input", "input mono cfg-num");
+    input.type = "number";
+    input.step = entry.kind === "int" ? "1" : "any";
+    input.value = String(entry.value ?? "");
     control.appendChild(input);
-  } else if (field.type === "textarea") {
-    input = make("textarea", "textarea textarea-sm");
-    input.rows = 3;
-    control.appendChild(input);
-  } else {
-    input = make("input", field.mono ? "input mono" : "input");
-    input.type = field.type === "number" ? "number" : "text";
-    if (field.step) input.step = field.step;
-    if (field.type === "number") input.style.maxWidth = "160px";
-    control.appendChild(input);
-    if (field.hint) control.appendChild(make("span", "muted", field.hint));
-  }
-  input.dataset.key = field.key;
-  input.dataset.type = field.type;
-  setInputs.set(field.key, input);
-  row.appendChild(control);
-  return row;
-}
-
-function buildSettingsForm() {
-  const wrap = $("set-groups");
-  if (wrap.childElementCount) return;
-  for (const group of SET_GROUPS) {
-    const panel = make("div", "panel set-group");
-    const head = make("h2");
-    head.append(make("span", "", group.title));
-    panel.appendChild(head);
-    const rows = make("div", "set-rows");
-    for (const field of group.fields) rows.appendChild(buildSettingField(field));
-    panel.appendChild(rows);
-    if (group.note) panel.appendChild(make("p", "note note-warn", group.note));
-    wrap.appendChild(panel);
-  }
-}
-
-function fillSettingsForm(data) {
-  const form = (data && data.form) || {};
-  for (const [key, input] of setInputs) {
-    const value = form[key];
-    const type = input.dataset.type;
-    if (type === "bool") input.checked = !!value;
-    else if (type === "list") input.value = Array.isArray(value) ? value.join(", ") : String(value ?? "");
-    else if (type === "number") input.value = value === undefined || value === null ? "" : String(value);
-    else input.value = value === undefined || value === null ? "" : String(value);
-  }
-  renderMenuRows((data && data.menu) || []);
-  const raw = $("set-raw");
-  raw.value = (data && data.raw) || "";
-}
-
-function collectSettingsForm() {
-  const values = {};
-  for (const [key, input] of setInputs) {
-    const type = input.dataset.type;
-    if (type === "bool") values[key] = input.checked;
-    else if (type === "list") values[key] = splitList(input.value);
-    else if (type === "number") {
+    field.read = () => {
       const raw = input.value.trim();
-      values[key] = raw === "" ? 0 : Number(raw);
-    } else values[key] = input.value;
-  }
-  return values;
-}
-
-function renderMenuRows(menu) {
-  const tbody = $("set-menu");
-  clearNode(tbody);
-  const items = Array.isArray(menu) && menu.length ? menu : [];
-  for (const item of items) tbody.appendChild(menuRow(item));
-  if (!items.length) {
-    const tr = make("tr");
-    const td = make("td", "table-empty", "暂无菜单项，点击「添加行」创建");
-    td.colSpan = 5;
-    tr.appendChild(td);
-    tbody.appendChild(tr);
-  }
-}
-
-function menuRow(item = {}) {
-  const tr = make("tr");
-  for (const key of ["identifier", "name", "url"]) {
-    const td = make("td");
-    const input = make("input", key === "url" ? "input mono" : "input");
+      if (raw === "") return null;
+      const n = Number(raw);
+      if (!Number.isFinite(n)) throw new Error(`${entry.key} 不是合法数字`);
+      return entry.kind === "int" ? Math.trunc(n) : n;
+    };
+  } else if (entry.kind === "list") {
+    const input = make("input", "input");
     input.type = "text";
-    input.value = item[key] === undefined || item[key] === null ? "" : String(item[key]);
-    input.dataset.menuKey = key;
-    td.appendChild(input);
-    tr.appendChild(td);
+    input.value = (entry.value || []).join(", ");
+    input.placeholder = "逗号分隔，如 HTML, RSS, JSON";
+    control.appendChild(input);
+    field.read = () => splitList(input.value);
+    control.appendChild(make("span", "muted", "逗号分隔"));
+  } else if (entry.kind === "json") {
+    const input = make("textarea", "textarea textarea-sm mono");
+    input.rows = 3;
+    input.value = JSON.stringify(entry.value ?? null, null, 2);
+    control.appendChild(input);
+    field.read = () => {
+      const raw = input.value.trim();
+      if (raw === "") return null;
+      try {
+        return JSON.parse(raw);
+      } catch (err) {
+        throw new Error(`${entry.key} 不是合法 JSON：${err.message}`);
+      }
+    };
+  } else {
+    const text = entry.value == null ? "" : String(entry.value);
+    let input;
+    if (text.includes("\n") || text.length > 80) {
+      input = make("textarea", "textarea textarea-sm");
+      input.rows = Math.min(8, Math.max(2, text.split("\n").length + 1));
+    } else {
+      input = make("input", "input");
+      input.type = "text";
+    }
+    input.value = text;
+    control.appendChild(input);
+    field.read = () => input.value;
   }
-  const tdW = make("td");
-  const w = make("input", "input mono menu-weight");
-  w.type = "number";
-  w.step = "1";
-  w.value = item.weight === undefined || item.weight === null ? "" : String(item.weight);
-  w.dataset.menuKey = "weight";
-  tdW.appendChild(w);
-  tr.appendChild(tdW);
 
-  const tdAct = make("td", "col-act");
-  const del = make("button", "btn btn-sm btn-danger", "删除");
-  del.type = "button";
-  del.addEventListener("click", () => {
-    tr.remove();
-    if (!$("set-menu").querySelector("tr[data-row]")) renderMenuRows([]);
-  });
-  tdAct.appendChild(del);
-  tr.appendChild(tdAct);
-  tr.dataset.row = "1";
-  return tr;
+  field.snap = () => {
+    try {
+      return JSON.stringify(field.read());
+    } catch {
+      return "\u0000invalid";
+    }
+  };
+  for (const el of control.querySelectorAll("input, textarea")) {
+    el.addEventListener("input", updateConfigDirty);
+    el.addEventListener("change", updateConfigDirty);
+  }
+  row.appendChild(control);
+  return { row, field };
 }
 
-function collectMenu() {
-  const rows = [];
-  for (const tr of $("set-menu").querySelectorAll("tr[data-row]")) {
-    const item = {};
-    for (const input of tr.querySelectorAll("input")) {
-      const key = input.dataset.menuKey;
-      if (key === "weight") {
-        const n = Number(input.value);
-        item.weight = input.value.trim() === "" || !Number.isFinite(n) ? 0 : Math.trunc(n);
-      } else {
-        item[key] = input.value.trim();
-      }
+/** 对象数组 → 可增删行的表格。
+ *  entry.mode === "arrays"：顶层 [[table]]，整体重写；
+ *  entry.mode === "values"：某个键的行内对象数组，作为键值写回。
+ *  单元格为空且原本不存在该键 → 写回时省略，保证未改动的行原样往返。 */
+function buildRowsBlock(entry) {
+  const items = Array.isArray(entry.items) ? entry.items : [];
+  const isTableArray = entry.mode === "arrays";
+  const cols = [];
+  const seen = new Set();
+  for (const it of items) {
+    for (const [k, v] of Object.entries(it || {})) {
+      if (seen.has(k)) continue;
+      seen.add(k);
+      let type = "text";
+      if (typeof v === "boolean") type = "bool";
+      else if (typeof v === "number") type = "num";
+      else if (v !== null && typeof v === "object") type = "json";
+      cols.push({ key: k, type });
     }
-    if (item.identifier || item.name || item.url) rows.push(item);
   }
-  return rows;
+  if (!cols.length) cols.push({ key: "name", type: "text" });
+
+  const panel = make("div", "panel set-group");
+  const head = make("div", "panel-head");
+  const h2 = make("h2");
+  h2.append(
+    make("span", "", isTableArray ? `[[${entry.table}]]` : entry.key),
+    make("small", "", `${items.length} 项`)
+  );
+  head.appendChild(h2);
+  const addBtn = make("button", "btn btn-sm", "添加行");
+  addBtn.type = "button";
+  head.appendChild(addBtn);
+  panel.appendChild(head);
+
+  const scroll = make("div", "table-scroll");
+  const table = make("table", "table aot-table");
+  const thead = make("thead");
+  const htr = make("tr");
+  for (const c of cols) htr.appendChild(make("th", c.type === "num" ? "col-num" : "", c.key));
+  htr.appendChild(make("th", "col-act", ""));
+  thead.appendChild(htr);
+  table.appendChild(thead);
+  const tbody = make("tbody");
+  table.appendChild(tbody);
+  scroll.appendChild(table);
+  panel.appendChild(scroll);
+  panel.appendChild(
+    make("p", "note", isTableArray ? "数组表在保存时整体重写，块内注释不会被保留。" : "留空的单元格写回时会省略该键。")
+  );
+
+  const blankRow = () => {
+    const tr = make("tr");
+    const td = make("td", "table-empty", "没有条目，点击「添加行」创建");
+    td.colSpan = cols.length + 1;
+    tr.appendChild(td);
+    return tr;
+  };
+
+  const addRow = (item) => {
+    const empty = tbody.querySelector("tr:not([data-row])");
+    if (empty) empty.remove();
+    const tr = make("tr");
+    tr.dataset.row = "1";
+    tr.dataset.keys = JSON.stringify(Object.keys(item || {}));
+    for (const c of cols) {
+      const td = make("td");
+      const v = item ? item[c.key] : undefined;
+      let input;
+      if (c.type === "bool") {
+        input = make("input");
+        input.type = "checkbox";
+        input.checked = !!v;
+      } else if (c.type === "num") {
+        input = make("input", "input mono");
+        input.type = "number";
+        input.step = "any";
+        input.value = v === undefined || v === null ? "" : String(v);
+      } else if (c.type === "json") {
+        input = make("input", "input mono");
+        input.type = "text";
+        input.value = v === undefined ? "" : JSON.stringify(v);
+      } else {
+        input = make("input", "input");
+        input.type = "text";
+        input.value = v === undefined || v === null ? "" : String(v);
+      }
+      input.setAttribute("data-aot-key", c.key);
+      input.setAttribute("data-aot-type", c.type);
+      input.addEventListener("input", updateConfigDirty);
+      input.addEventListener("change", updateConfigDirty);
+      td.appendChild(input);
+      tr.appendChild(td);
+    }
+    const tdAct = make("td", "col-act");
+    const del = make("button", "btn btn-sm btn-danger", "删除");
+    del.type = "button";
+    del.addEventListener("click", () => {
+      tr.remove();
+      if (!tbody.querySelector("tr[data-row]")) tbody.appendChild(blankRow());
+      updateConfigDirty();
+    });
+    tdAct.appendChild(del);
+    tr.appendChild(tdAct);
+    tbody.appendChild(tr);
+    return tr;
+  };
+
+  for (const it of items) addRow(it);
+  if (!items.length) tbody.appendChild(blankRow());
+  addBtn.addEventListener("click", () => {
+    const tr = addRow(null);
+    const first = tr.querySelector("input");
+    if (first) first.focus();
+    updateConfigDirty();
+  });
+
+  const read = () => {
+    const out = [];
+    for (const tr of tbody.querySelectorAll("tr[data-row]")) {
+      let orig = [];
+      try {
+        orig = JSON.parse(tr.dataset.keys || "[]");
+      } catch {
+        orig = [];
+      }
+      const o = {};
+      for (const input of tr.querySelectorAll("[data-aot-key]")) {
+        const k = input.getAttribute("data-aot-key");
+        const t = input.getAttribute("data-aot-type");
+        if (t === "bool") {
+          if (input.checked || orig.includes(k)) o[k] = input.checked;
+          continue;
+        }
+        const raw = String(input.value).trim();
+        if (raw === "") {
+          if (orig.includes(k)) o[k] = t === "num" ? 0 : t === "json" ? null : "";
+          continue;
+        }
+        if (t === "num") {
+          const n = Number(raw);
+          if (!Number.isFinite(n)) throw new Error(`${k} 不是合法数字`);
+          o[k] = n;
+        } else if (t === "json") {
+          try {
+            o[k] = JSON.parse(raw);
+          } catch (err) {
+            throw new Error(`${k} 不是合法 JSON：${err.message}`);
+          }
+        } else o[k] = input.value;
+      }
+      out.push(o);
+    }
+    return out;
+  };
+
+  const field = {
+    mode: isTableArray ? "arrays" : "values",
+    table: isTableArray ? entry.table : entry.table,
+    key: isTableArray ? null : entry.key,
+    kind: "rows",
+    model: items,
+    read,
+  };
+  field.snap = () => JSON.stringify(read());
+  return { panel, field };
+}
+
+/** 渲染表单：每个 [table] 一个面板，根表在最前 */
+function renderConfigForm(data) {
+  const wrap = $("set-groups");
+  clearNode(wrap);
+  cfgFields = [];
+  const names = rawTableNames(data.raw);
+  const entries = flattenConfig(data.parsed || {}, "", names, []);
+  const panels = configPanels(entries);
+
+  if (!panels.length) {
+    wrap.appendChild(make("p", "note", "这个文件里没有可编辑的键，请用「原文」模式编辑。"));
+    return;
+  }
+
+  for (const panel of panels) {
+    const box = make("div", "panel set-group");
+    const h2 = make("h2");
+    h2.append(make("span", "", panel.title));
+    if (panel.table) h2.appendChild(make("small", "", `[${panel.table}]`));
+    box.appendChild(h2);
+    const rows = make("div", "set-rows");
+    for (const entry of panel.rows) {
+      const built = buildValueRow(entry);
+      rows.appendChild(built.row);
+      cfgFields.push(built.field);
+    }
+    box.appendChild(rows);
+    wrap.appendChild(box);
+    for (const block of panel.blocks) {
+      const built = buildRowsBlock(block);
+      wrap.appendChild(built.panel);
+      cfgFields.push(built.field);
+    }
+  }
+}
+
+/** 收集改动：只包含与当前值不同的项 */
+function collectConfigPayload() {
+  const values = [];
+  const arrays = {};
+  let hasArrays = false;
+  for (const f of cfgFields) {
+    const next = f.read();
+    if (f.mode === "arrays") {
+      if (!sameValue(next, f.model)) {
+        arrays[f.table] = next;
+        hasArrays = true;
+      }
+    } else if (!sameValue(next, f.model)) {
+      values.push({ table: f.table, key: f.key, value: next });
+    }
+  }
+  return { values, arrays: hasArrays ? arrays : undefined };
+}
+
+function cfgSnapshot() {
+  const parts = [];
+  for (const f of cfgFields) {
+    let s;
+    try {
+      s = JSON.stringify(f.read());
+    } catch {
+      s = "\u0000invalid";
+    }
+    parts.push(`${f.mode}:${f.table}:${f.key}=${s}`);
+  }
+  return parts.join("\u0001") + "\u0002" + $("set-raw").value;
+}
+
+function updateConfigDirty() {
+  const dirty = !!CFG.data && cfgSnapshot() !== CFG.snapshot;
+  $("set-dirty").hidden = !dirty;
+  return dirty;
+}
+
+function fillConfigEditor(data) {
+  CFG.data = data;
+  $("set-current").textContent = data.exists ? `${data.path}（${formatSize(data.raw.length)}）` : `${data.path}（文件不存在，保存后创建）`;
+  $("set-raw").value = data.raw || "";
+  renderConfigForm(data);
+  CFG.snapshot = cfgSnapshot();
+  updateConfigDirty();
+  $("set-status").textContent = "";
+  $("set-backups-file").textContent = cfgBaseName(data.path);
+  renderConfigFiles();
+}
+
+async function openConfigFile(path) {
+  const data = await api("GET", `/api/config?path=${encodeURIComponent(path)}`);
+  CFG.path = path;
+  fillConfigEditor(data);
+  loadBackups().catch((err) => toastError(err.message));
+}
+
+async function loadConfigFiles(force) {
+  if (force || !CFG.files.length) {
+    const res = await api("GET", "/api/config/list");
+    CFG.files = (res && res.files) || [];
+    CFG.loaded = true;
+  }
+  if (!CFG.path || !CFG.files.some((f) => f.path === CFG.path)) {
+    const first = CFG.files.find((f) => f.exists) || CFG.files[0];
+    CFG.path = first ? first.path : "";
+  }
+  renderConfigFiles();
+  return CFG.path;
+}
+
+async function loadSettings(force) {
+  const path = await loadConfigFiles(force);
+  if (force || !CFG.data || CFG.data.path !== path) await openConfigFile(path);
+  else renderConfigFiles();
+  $("set-status").textContent = "";
+  loadBackups().catch((err) => toastError(err.message));
+  loadNotice().catch((err) => toastError(`读取通告失败：${err.message}`));
 }
 
 function setSettingsMode(mode) {
@@ -1475,24 +1768,10 @@ function setSettingsMode(mode) {
   $("set-mode-raw").classList.toggle("is-active", !formMode);
   $("set-mode-form").setAttribute("aria-pressed", String(formMode));
   $("set-mode-raw").setAttribute("aria-pressed", String(!formMode));
-  STATE.settingsMode = mode;
+  CFG.mode = mode;
+  updateConfigDirty();
 }
 
-async function loadSettings(force) {
-  buildSettingsForm();
-  if (force || !STATE.settingsFilled) {
-    const data = await api("GET", "/api/settings");
-    STATE.settings = data;
-    fillSettingsForm(data);
-    STATE.settingsFilled = true;
-  } else if (!$("set-raw").value.trim() && STATE.settings) {
-    // 已填过表单：切回来时只补原文，避免覆盖未保存的编辑
-    $("set-raw").value = STATE.settings.raw || "";
-  }
-  $("set-status").textContent = "";
-  loadBackups().catch((err) => toastError(err.message));
-  loadNotice().catch((err) => toastError(`读取通告失败：${err.message}`));
-}
 
 /* ---------- 全站通告（data/notice.toml） ---------- */
 const NOTICE_FIELDS = {
@@ -1583,16 +1862,18 @@ async function saveNotice() {
 }
 
 async function loadBackups() {
-  const list = await api("GET", "/api/settings/backups");
   const tbody = $("set-backups");
   clearNode(tbody);
+  const base = cfgBaseName(CFG.path);
+  $("set-backups-file").textContent = base;
+  if (!base) {
+    tbody.appendChild(backupEmptyRow("先选择一个配置文件", 4));
+    return;
+  }
+  const list = await api("GET", `/api/config/backups?file=${encodeURIComponent(base)}`);
   const items = Array.isArray(list) ? list : [];
   if (!items.length) {
-    const tr = make("tr");
-    const td = make("td", "table-empty", "还没有备份，保存设置后会自动生成");
-    td.colSpan = 4;
-    tr.appendChild(td);
-    tbody.appendChild(tr);
+    tbody.appendChild(backupEmptyRow("这个文件还没有备份，保存后会自动生成", 4));
     return;
   }
   items.sort((a, b) => String(b.name).localeCompare(String(a.name)));
@@ -1611,47 +1892,92 @@ async function loadBackups() {
   }
 }
 
+function backupEmptyRow(text, colSpan) {
+  const tr = make("tr");
+  const td = make("td", "table-empty", text);
+  td.colSpan = colSpan;
+  tr.appendChild(td);
+  return tr;
+}
+
 async function restoreBackup(name) {
   const res = await confirmDialog(
     "恢复备份",
-    `确定用备份 ${name} 覆盖当前 hugo.toml 吗？\n当前文件会先自动备份。`,
+    `确定用备份 ${name} 覆盖当前 ${CFG.path} 吗？\n当前文件会先自动备份。`,
     { okText: "恢复", danger: true }
   );
   if (!res.ok) return;
-  const out = await api("POST", "/api/settings/restore", { name });
+  const out = await api("POST", "/api/config/restore", { name, path: CFG.path });
   toastOk(`已恢复 ${name}`);
-  const data = await api("GET", "/api/settings");
-  STATE.settings = data;
-  fillSettingsForm(data);
-  if (out && out.raw) $("set-raw").value = out.raw;
+  if (out && out.etag) CFG.data.etag = out.etag;
+  const data = await api("GET", `/api/config?path=${encodeURIComponent(CFG.path)}`);
+  fillConfigEditor(data);
+  loadConfigFiles(true).catch(() => {});
   loadBackups().catch(() => {});
 }
 
-async function saveSettings() {
-  const mode = STATE.settingsMode === "raw" ? "raw" : "form";
-  const payload =
-    mode === "raw"
-      ? { mode: "raw", raw: $("set-raw").value }
-      : { mode: "form", values: collectSettingsForm(), menu: collectMenu() };
+/** 保存当前配置文件：表单模式只提交改动的键，原文模式整文件提交。
+ *  forceEtag: undefined = 用当前 etag；null = 不带 etag（覆盖外部改动）；字符串 = 用它 */
+async function saveSettings(forceEtag) {
+  if (!CFG.data) {
+    toastInfo("请先选择一个配置文件");
+    return;
+  }
+  const rawMode = CFG.mode === "raw";
+  const payload = { path: CFG.path };
+  const etag = forceEtag === undefined ? CFG.data.etag : forceEtag;
+  if (etag) payload.etag = etag;
+  if (rawMode) {
+    payload.raw = $("set-raw").value;
+    if (payload.raw === (CFG.data.raw || "")) {
+      toastInfo("原文没有变化，无需保存");
+      return;
+    }
+  } else {
+    const changed = collectConfigPayload();
+    if (!changed.values.length && !changed.arrays) {
+      toastInfo("没有需要保存的改动");
+      return;
+    }
+    payload.values = changed.values;
+    if (changed.arrays) payload.arrays = changed.arrays;
+  }
+
   const btn = $("set-save");
   btn.disabled = true;
   $("set-status").textContent = "保存中…";
+  let res;
   try {
-    const res = await api("PUT", "/api/settings", payload);
-    $("set-status").textContent = `已保存 ${new Date().toLocaleTimeString("zh-CN")}`;
-    toastOk(mode === "raw" ? "设置已保存（原文模式）" : "设置已保存");
-    if (res && res.raw) {
-      const data = await api("GET", "/api/settings");
-      STATE.settings = data;
-      fillSettingsForm(data);
-    }
-    loadBackups().catch(() => {});
+    res = await api("PUT", "/api/config", payload);
   } catch (err) {
     $("set-status").textContent = "";
+    if (err instanceof ApiError && err.isConflict) {
+      const overwrite = await confirmConflict(`路径：${CFG.path}`);
+      btn.disabled = false;
+      // 覆盖：不带 etag 重发，改动会应用到磁盘上的最新版本
+      if (overwrite) await saveSettings(null);
+      return;
+    }
     toastError(err instanceof ApiError ? err.message : `保存失败：${err.message}`);
+    return;
   } finally {
     btn.disabled = false;
   }
+
+  if (res && res.etag) CFG.data.etag = res.etag;
+  $("set-status").textContent = `已保存 ${new Date().toLocaleTimeString("zh-CN")}`;
+  toastOk(res && res.backup ? `已保存 ${cfgBaseName(CFG.path)}（备份 ${res.backup}）` : `已保存 ${cfgBaseName(CFG.path)}`);
+  // 用返回的 raw/parsed 重新渲染，表单与磁盘保持一致
+  fillConfigEditor({
+    path: CFG.path,
+    raw: (res && res.raw) || "",
+    parsed: (res && res.parsed) || {},
+    etag: (res && res.etag) || CFG.data.etag,
+    exists: true,
+  });
+  loadConfigFiles(true).catch(() => {});
+  loadBackups().catch(() => {});
+  refreshStatus().catch(() => {});
 }
 
 async function checkRawToml() {
@@ -1659,7 +1985,7 @@ async function checkRawToml() {
   const btn = $("set-check");
   btn.disabled = true;
   try {
-    const res = await api("POST", "/api/hugo/check", { raw });
+    const res = await api("POST", "/api/config/validate", { raw });
     if (res && res.ok) toastOk("TOML 校验通过");
     else toastError((res && res.error) || "TOML 校验失败");
   } catch (err) {
@@ -2569,14 +2895,14 @@ function bindEvents() {
   $("set-mode-form").addEventListener("click", () => setSettingsMode("form"));
   $("set-mode-raw").addEventListener("click", () => {
     setSettingsMode("raw");
-    if (STATE.settings && STATE.settings.raw && !$("set-raw").value.trim()) {
-      $("set-raw").value = STATE.settings.raw;
-    }
+    if (CFG.data && !$("set-raw").value.trim()) $("set-raw").value = CFG.data.raw || "";
   });
+  $("set-files-refresh").addEventListener("click", () => guard(() => loadConfigFiles(true)));
   $("set-check").addEventListener("click", checkRawToml);
-  $("set-save").addEventListener("click", saveSettings);
+  $("set-save").addEventListener("click", () => guard(() => saveSettings()));
   $("set-reload").addEventListener("click", () => guard(() => loadSettings(true)));
   $("set-backups-refresh").addEventListener("click", () => guard(loadBackups));
+  $("set-raw").addEventListener("input", updateConfigDirty);
   $("nt-save").addEventListener("click", () => guard(saveNotice));
   $("nt-enabled").addEventListener("change", () => renderNoticeState(collectNotice()));
   $("nt-level").addEventListener("change", () => renderNoticeState(collectNotice()));
@@ -2588,14 +2914,6 @@ function bindEvents() {
       window.open(STATE.preview.url || "http://127.0.0.1:1313/", "_blank", "noopener");
     })
   );
-  $("set-menu-add").addEventListener("click", () => {
-    const tbody = $("set-menu");
-    const empty = tbody.querySelector("tr:not([data-row])");
-    if (empty) empty.remove();
-    tbody.appendChild(menuRow({ identifier: "", name: "", url: "/", weight: tbody.querySelectorAll("tr[data-row]").length + 1 }));
-    const last = tbody.lastElementChild;
-    if (last) last.querySelector("input").focus();
-  });
 
   /* --- 文件 --- */
   $("file-search-btn").addEventListener("click", () => guard(runSearch));
@@ -2647,13 +2965,14 @@ function bindEvents() {
         guard(() => saveFile());
       } else if (STATE.route === "settings") {
         e.preventDefault();
-        saveSettings();
+        guard(() => saveSettings());
       }
     }
   });
 
   window.addEventListener("beforeunload", (e) => {
-    if (updatePostDirty() || updateFileDirty()) {
+    const cfgDirty = STATE.route === "settings" && updateConfigDirty();
+    if (updatePostDirty() || updateFileDirty() || cfgDirty) {
       e.preventDefault();
       e.returnValue = "";
     }
