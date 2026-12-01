@@ -1,22 +1,49 @@
 /* ==========================================
-   站点自定义样式（Blowfish 自动加载 assets/css/custom.css）
-   1. 字体  2. 全站通告横幅  3. 细节微调
+   LS - Blog 站点自定义样式（Blowfish）
+   字体：Space Grotesk / Inter / Noto Sans SC / JetBrains Mono（均为现成 Google Fonts）
    ========================================== */
 
-/* ---------- 1. 字体 ---------- */
-body {
-  font-family: "Source Sans 3", -apple-system, "PingFang SC", "Microsoft YaHei",
-    "Noto Sans CJK SC", sans-serif;
-}
-h1, h2, h3, .font-display {
-  font-family: "Playfair Display", Georgia, "Songti SC", serif;
-  letter-spacing: -0.01em;
-}
-code, pre, kbd, samp {
-  font-family: "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+:root {
+  --font-display: "Space Grotesk", "Noto Sans SC", sans-serif;
+  --font-body: "Inter", "Noto Sans SC", -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-/* ---------- 2. 全站通告横幅 ---------- */
+body {
+  font-family: var(--font-body);
+  font-feature-settings: "ss01", "cv02";
+}
+h1, h2, h3, h4, h5, h6, .font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+  font-weight: 600;
+}
+code, pre, kbd, samp { font-family: var(--font-code); }
+
+/* 深色模式：顶部一层极淡的主色光晕，让页面不那么平 */
+.dark body {
+  background-image:
+    radial-gradient(60rem 24rem at 50% -12rem, rgba(var(--color-primary-500), 0.16), transparent 70%),
+    radial-gradient(40rem 20rem at 110% 10%, rgba(var(--color-secondary-500), 0.10), transparent 70%);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+/* 面板/卡片：细边 + 轻阴影，替代默认纯描边 */
+article.article-link--card,
+.rounded-xl.border {
+  border-color: rgba(var(--color-neutral-400), 0.22);
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.dark article.article-link--card:hover {
+  border-color: rgba(var(--color-primary-400), 0.45);
+  box-shadow: 0 0 0 1px rgba(var(--color-primary-400), 0.18), 0 12px 30px -18px rgba(var(--color-primary-500), 0.6);
+}
+
+/* 链接与标题的悬停细节 */
+a.article-link--title:hover { color: rgb(var(--color-primary-500)); }
+
+/* ---------- 全站通告（沿用结构，配色跟随 scheme） ---------- */
 .site-notice {
   --nt-accent: rgb(var(--color-primary-500));
   --nt-accent-soft: rgba(var(--color-primary-500), 0.12);
@@ -28,90 +55,38 @@ code, pre, kbd, samp {
   line-height: 1.65;
 }
 .site-notice::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 3px;
   background: linear-gradient(180deg, var(--nt-accent), transparent);
 }
-.site-notice-warn {
-  --nt-accent: #f97316;
-  --nt-accent-soft: rgba(249, 115, 22, 0.13);
-  --nt-accent-line: rgba(249, 115, 22, 0.4);
-}
-.site-notice-danger {
-  --nt-accent: #ef4444;
-  --nt-accent-soft: rgba(239, 68, 68, 0.13);
-  --nt-accent-line: rgba(239, 68, 68, 0.4);
-}
+.site-notice-warn { --nt-accent: #f59e0b; --nt-accent-soft: rgba(245,158,11,.13); --nt-accent-line: rgba(245,158,11,.4); }
+.site-notice-danger { --nt-accent: #ef4444; --nt-accent-soft: rgba(239,68,68,.13); --nt-accent-line: rgba(239,68,68,.4); }
 .site-notice-inner {
-  max-width: 64rem;
-  margin: 0 auto;
-  padding: 0.65rem 2.75rem 0.65rem 1.35rem;
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  position: relative;
+  max-width: 64rem; margin: 0 auto; padding: 0.65rem 2.75rem 0.65rem 1.35rem;
+  display: flex; align-items: center; gap: 0.7rem; position: relative;
 }
 .site-notice-icon {
-  flex: 0 0 auto;
-  width: 1.35rem;
-  height: 1.35rem;
-  display: grid;
-  place-items: center;
-  color: var(--nt-accent);
-  background: var(--nt-accent-soft);
-  border: 1px solid var(--nt-accent-line);
-  border-radius: 999px;
-  padding: 0.18rem;
+  flex: 0 0 auto; width: 1.35rem; height: 1.35rem; display: grid; place-items: center;
+  color: var(--nt-accent); background: var(--nt-accent-soft);
+  border: 1px solid var(--nt-accent-line); border-radius: 999px; padding: 0.18rem;
 }
 .site-notice-icon svg { width: 100%; height: 100%; }
-.site-notice-body {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.15rem 0.6rem;
-}
+.site-notice-body { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.6rem; }
 .site-notice-title { font-weight: 600; white-space: nowrap; }
 .site-notice-text > :first-child { margin-top: 0; }
 .site-notice-text > :last-child { margin-bottom: 0; }
 .site-notice-text p { display: inline; margin: 0; }
-.site-notice-text code {
-  border: 1px solid rgba(var(--color-neutral-400), 0.35);
-  border-radius: 4px;
-  padding: 0 0.3em;
-  font-size: 0.85em;
-}
+.site-notice-text code { border: 1px solid rgba(var(--color-neutral-400), 0.35); border-radius: 4px; padding: 0 0.3em; font-size: 0.85em; }
 .site-notice-link {
-  flex: 0 0 auto;
-  color: var(--nt-accent);
-  text-decoration: none;
-  font-weight: 600;
-  white-space: nowrap;
-  padding: 0.15rem 0.6rem;
-  border: 1px solid var(--nt-accent-line);
-  border-radius: 999px;
-  background: var(--nt-accent-soft);
-  transition: background 0.15s ease, color 0.15s ease;
+  flex: 0 0 auto; color: var(--nt-accent); text-decoration: none; font-weight: 600; white-space: nowrap;
+  padding: 0.15rem 0.6rem; border: 1px solid var(--nt-accent-line); border-radius: 999px;
+  background: var(--nt-accent-soft); transition: background 0.15s ease, color 0.15s ease;
 }
 .site-notice-link:hover { background: var(--nt-accent-line); }
 .site-notice-close {
-  position: absolute;
-  top: 50%;
-  right: 0.6rem;
-  transform: translateY(-50%);
-  width: 1.6rem;
-  height: 1.6rem;
-  display: grid;
-  place-items: center;
-  background: none;
-  border: 0;
-  border-radius: 999px;
-  color: rgb(var(--color-neutral-500));
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  position: absolute; top: 50%; right: 0.6rem; transform: translateY(-50%);
+  width: 1.6rem; height: 1.6rem; display: grid; place-items: center;
+  background: none; border: 0; border-radius: 999px; color: rgb(var(--color-neutral-500));
+  cursor: pointer; transition: background 0.15s ease, color 0.15s ease;
 }
 .site-notice-close svg { width: 0.8rem; height: 0.8rem; }
 .site-notice-close:hover { color: inherit; background: rgba(var(--color-neutral-400), 0.22); }
@@ -124,6 +99,5 @@ code, pre, kbd, samp {
   .site-notice, .site-notice-link, .site-notice-close { transition: none !important; }
 }
 
-/* ---------- 3. 细节 ---------- */
-/* 文章正文中文排版更松一些 */
-.prose p { line-height: 1.85; }
+/* 首页 hero 的 CTA 按钮：隐藏主题自动追加的链图标，文字更干净 */
+.landing-rise-3 a svg { display: none; }

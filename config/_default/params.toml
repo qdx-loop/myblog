@@ -1,7 +1,7 @@
 # -- 主题参数 --
 # 全部可用参数：https://blowfish.page/docs/configuration/#theme-parameters
 
-colorScheme = "amber"
+colorScheme = "ocean"
 defaultAppearance = "dark" # light | dark
 autoSwitchAppearance = true
 
@@ -13,7 +13,7 @@ enableStyledScrollbar = true
 replyByEmail = false
 
 [header]
-  layout = "fixed-fill-blur" # basic | fixed | fixed-fill | fixed-gradient | fixed-fill-blur | floating
+  layout = "floating" # basic | fixed | fixed-fill | fixed-gradient | fixed-fill-blur | floating
 
 [footer]
   showMenu = true
@@ -23,7 +23,7 @@ replyByEmail = false
   showScrollToTop = true
 
 [homepage]
-  layout = "profile" # page | profile | hero | card | background | landing | custom
+  layout = "landing" # page | profile | hero | card | background | landing | custom
   showRecent = true
   showRecentItems = 5
   showMoreLink = true
