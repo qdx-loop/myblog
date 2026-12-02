@@ -745,8 +745,14 @@ def _dig(parsed: dict, table: str, key: str):
 
 
 def _config_entries() -> list[tuple[str, str]]:
-    """固定列表 + 旧版 hugo.toml（仅当它还在磁盘上）。"""
-    entries = list(CONFIG_FILES)
+    """只列出磁盘上真实存在的配置文件（换/退主题后不会出现空洞条目）。"""
+    entries: list[tuple[str, str]] = []
+    for rel, label in CONFIG_FILES:
+        try:
+            if resolve(rel).is_file():
+                entries.append((rel, label))
+        except BadPath:
+            continue
     rel = LEGACY_CONFIG_FILE[0]
     try:
         if resolve(rel).is_file():
@@ -1167,12 +1173,16 @@ def api_status():
     ab = g.ahead_behind()
     lc = g.log_recent(1)
     title = ""
-    try:
-        _, parsed, _, _ = _config_read(LANGUAGE_FILE)
+    # Blowfish：标题在 languages.<lang>.toml；PaperMod：在根 hugo.toml
+    for rel in (LANGUAGE_FILE, "hugo.toml"):
+        try:
+            _, parsed, _, _ = _config_read(rel)
+        except Exception:
+            continue
         t = parsed.get("title", "")
-        title = t if isinstance(t, str) else ""
-    except Exception:
-        pass
+        if isinstance(t, str) and t:
+            title = t
+            break
     return jsonify(
         {
             "branch": g.branch(),
