@@ -219,7 +219,7 @@
       <div class="view-head view-head-row">
         <div>
           <h1 id="h-settings">设置</h1>
-          <p class="view-sub">编辑 <code>config/_default/*.toml</code>；表单模式只替换值，保留原有注释。保存前会自动备份。</p>
+          <p class="view-sub">编辑 Hugo 配置文件；表单模式只替换值，保留原有注释。保存前会自动备份。</p>
         </div>
         <div class="seg" role="group" aria-label="编辑模式">
           <button class="seg-btn is-active" id="set-mode-form" type="button" aria-pressed="true">表单</button>
@@ -234,7 +234,7 @@
             <button class="btn btn-sm btn-ghost" id="set-files-refresh" type="button">刷新</button>
           </div>
           <ul id="set-files" class="cfg-file-list"></ul>
-          <p class="note">Hugo 会合并 <code>config/_default/</code> 下所有片段，按文件名加载。</p>
+          <p class="note">只列出磁盘上真实存在的配置文件（Blowfish 用 <code>config/_default/*.toml</code>，PaperMod 用根目录 <code>hugo.toml</code>）。</p>
         </aside>
 
         <div class="cfg-main">

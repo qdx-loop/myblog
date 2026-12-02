@@ -727,7 +727,7 @@ CONFIG_FILES: list[tuple[str, str]] = [
     ("config/_default/markup.toml", "Markdown 渲染 markup.toml"),
     ("config/_default/module.toml", "模块 module.toml"),
 ]
-LEGACY_CONFIG_FILE = ("hugo.toml", "旧版 hugo.toml（迁移前）")
+LEGACY_CONFIG_FILE = ("hugo.toml", "hugo.toml（站点配置）")
 LANGUAGE_FILE = "config/_default/languages.zh-cn.toml"
 _BACKUP_NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 

@@ -24,7 +24,7 @@ PORT=9000 bash console/run.sh  # 换端口
 |---|---|
 | 仪表盘 | 站点信息（标题、baseURL、文章/草稿数、Hugo 版本、分支、最近提交）+ 快捷按钮（新建文章 / 构建校验 / 启动预览） |
 | 文章 | 左侧列表（搜索、仅草稿、按日期排序），右侧 front matter 表单 + CodeMirror Markdown 编辑器 + 实时预览；新建/保存/删除/上传图片；`Ctrl+S` 保存 |
-| 设置 | 通用 TOML 配置编辑器：左侧列出 `config/_default/*.toml`，右侧表单模式按 `[table]` 分组可视化改值（保留注释），或原文模式整文件编辑 + 校验；**全站通告**面板；每个文件独立的备份列表可恢复 |
+| 设置 | 通用 TOML 配置编辑器：左侧列出磁盘上存在的配置文件（根 `hugo.toml`，或 Blowfish 的 `config/_default/*.toml`），右侧表单模式按 `[table]` 分组可视化改值（保留注释），或原文模式整文件编辑 + 校验；**全站通告**面板；每个文件独立的备份列表可恢复 |
 | 文件 | 全仓库目录树、按后缀高亮的编辑器、二进制下载、新建/重命名/删除（回收站）、全文搜索（命中行自动定位高亮） |
 | 预览 | 启停 `hugo server`（`127.0.0.1:1313`），内嵌 iframe 看真实站点 |
 | 发布 | 提交信息、范围（仅 posts / 全部）、构建校验选项、演练模式；开始发布 / 连通性测试 / 拉取合并 / 强制推送，带实时日志 |
@@ -39,7 +39,7 @@ PORT=9000 bash console/run.sh  # 换端口
 - 快捷键：`Ctrl+S` 保存、`Ctrl+F` 查找、`Shift+Ctrl+F` 替换、`Ctrl+/` 切换注释、`Ctrl+B` 粗体、`Ctrl+I` 斜体、`Tab`/`Shift+Tab` 缩进。
 - 工具栏：粗体、斜体、标题、行内代码、代码块、链接、图片、无序列表、有序列表、引用、分隔线。
 - 图片可直接拖到编辑器里上传并插入 Markdown；正文下方实时预览与字数统计。
-- 单换行即换行：`config/_default/markup.toml` 的 `goldmark.renderer.hardWraps = true`，控制台预览与站点渲染一致（可在设置面板对应分组里关闭）。
+- 单换行即换行：`markup.goldmark.renderer.hardWraps = true`（PaperMod 在根 `hugo.toml`，Blowfish 在 `config/_default/markup.toml`），控制台预览与站点渲染一致。
 - 文件页搜索命中行会自动选中并短暂高亮；二进制文件显示「不可编辑」+ 下载链接。
 
 ## 全站通告
@@ -59,9 +59,9 @@ PORT=9000 bash console/run.sh  # 换端口
 显示位置是每个页面导航栏下方（`layouts/partials/notice.html` 由 `baseof.html` 调用，样式在 `assets/css/extended/custom.css`）。
 本地预览会立即重建；线上需「发布」后由 Cloudflare Pages 生效。
 
-## 通用配置编辑器（config/_default/*.toml）
+## 通用配置编辑器
 
-站点改用 Blowfish 主题后没有根 `hugo.toml`，配置分散在 `config/_default/` 的多个片段里。
+配置文件按磁盘上实际存在的列出：PaperMod 用根 `hugo.toml`；若换回 Blowfish，则是 `config/_default/*.toml`（多个片段）。
 设置页不再维护固定键表，而是**按文件内容动态生成表单**：
 
 - 左栏固定列出 `hugo.toml`、`params.toml`、`languages.zh-cn.toml`、`menus.zh-cn.toml`、
