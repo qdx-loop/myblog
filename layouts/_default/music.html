@@ -1,6 +1,16 @@
 {{- define "main" }}
 {{ $css := resources.Get "css/vinyl.css" | minify | fingerprint "sha256" }}
 <link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">
+{{- /* 封面走资源管道：换图后 URL 自带指纹，读者不会看到缓存里的旧封面 */ -}}
+{{- $albums := slice -}}
+{{- range hugo.Data.albums -}}
+  {{- $a := . -}}
+  {{- $cover := .cover -}}
+  {{- with resources.Get (printf "covers/%s" (path.Base .cover)) -}}
+    {{- $cover = (. | fingerprint "sha256").RelPermalink -}}
+  {{- end -}}
+  {{- $albums = $albums | append (merge . (dict "cover" $cover)) -}}
+{{- end -}}
 <div class="vinyl" id="vinylApp">
   <header class="vinyl-head">
     <h1>音乐</h1>
@@ -9,7 +19,7 @@
 
   <div class="vinyl-stage">
     <section class="crate" aria-label="唱片箱">
-      {{- range $i, $a := hugo.Data.albums }}
+      {{- range $i, $a := $albums }}
       <button class="sleeve" type="button" data-album="{{ $a.id }}" aria-label="播放 {{ $a.title }}">
         <span class="sleeve-art">
           <img src="{{ $a.cover }}" alt="{{ $a.title }} 封面" loading="lazy" width="600" height="600">
@@ -62,10 +72,10 @@
   </aside>
 
   <audio id="audio" preload="metadata"></audio>
-  <noscript><p class="vinyl-noscript">曲目列表：{{ range hugo.Data.albums }}<br>{{ .artist }} — {{ .title }}{{ end }}</p></noscript>
+  <noscript><p class="vinyl-noscript">曲目列表：{{ range $albums }}<br>{{ .artist }} — {{ .title }}{{ end }}</p></noscript>
 </div>
 
-<script type="application/json" id="vinylData">{{ hugo.Data.albums | jsonify | safeJS }}</script>
+<script type="application/json" id="vinylData">{{ $albums | jsonify | safeJS }}</script>
 {{ $js := resources.Get "js/vinyl.js" | minify | fingerprint "sha256" }}
 <script src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" defer></script>
 {{- end }}

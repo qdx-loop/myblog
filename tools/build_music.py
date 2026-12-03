@@ -20,7 +20,7 @@ import yaml
 SRC = Path("/home/qdx/音乐")
 SITE = Path("/home/qdx/myblog")
 AUDIO_OUT = SITE / "static/music"
-COVER_OUT = SITE / "static/covers"
+COVER_OUT = SITE / "assets/covers"   # 走 Hugo 资源管道，换图自动换 URL
 DATA_OUT = SITE / "data/albums.yaml"
 BITRATE = os.environ.get("MUSIC_BITRATE", "64k")
 
