@@ -13,3 +13,5 @@ Thumbs.db
 console/.venv/
 console/__pycache__/
 *.mbc-tmp
+# Python 缓存
+tools/__pycache__/
