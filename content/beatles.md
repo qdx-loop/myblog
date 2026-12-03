@@ -10,6 +10,7 @@ ShowToc: false
 hidemeta: false
 comments: false
 url: "/music/beatles/"
+aliases: ["/beatles/"]
 ---
 
 ← [返回音乐](/music/)
