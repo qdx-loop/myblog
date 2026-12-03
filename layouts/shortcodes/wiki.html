@@ -1,8 +1,18 @@
 {{- $slug := .Get 0 | default "beatles" -}}
 {{- $css := resources.Get "css/wiki.css" | minify | fingerprint "sha256" -}}
+{{- $tocCss := resources.Get "css/wiki-toc.css" | minify | fingerprint "sha256" -}}
 <link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">
+<link rel="stylesheet" href="{{ $tocCss.RelPermalink }}" integrity="{{ $tocCss.Data.Integrity }}">
+<nav class="wiki-toc" aria-label="目录" hidden>
+  <strong>目录</strong>
+  <div class="wiki-toc-body"></div>
+</nav>
 {{- with resources.Get (printf "wiki/%s-body.html" $slug) -}}
 <div class="wiki-article">{{ .Content | safeHTML }}</div>
 {{- else -}}
 <p class="muted">未找到 wiki 内容：assets/wiki/{{ $slug }}-body.html</p>
+{{- end -}}
+{{- with resources.Get "js/wiki-toc.js" -}}
+{{- $js := . | minify | fingerprint "sha256" -}}
+<script src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" defer></script>
 {{- end -}}

@@ -1,0 +1,28 @@
+/* 文章目录：由 wiki-toc.js 生成，无 JS 时不显示 */
+.wiki-toc {
+  margin: 1.4rem 0 2rem;
+  padding: .9rem 1.1rem;
+  border: 1px solid var(--border, #ddd);
+  border-radius: 10px;
+  background: var(--entry, #fafafa);
+  font-size: .9rem;
+  line-height: 1.6;
+}
+.wiki-toc > strong {
+  display: block;
+  margin-bottom: .45rem;
+  font-size: .82rem;
+  letter-spacing: .08em;
+  color: var(--secondary, #666);
+  text-transform: uppercase;
+}
+.wiki-toc ol { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 1.6rem; }
+.wiki-toc li { break-inside: avoid; margin: .12rem 0; }
+.wiki-toc li.toc-h3 { padding-left: 1rem; font-size: .86em; opacity: .85; }
+.wiki-toc a { text-decoration: none; color: var(--secondary, #555); }
+.wiki-toc a:hover { color: var(--primary, #2563eb); }
+
+.wiki-toc a.is-active { font-weight: 600; }
+@media (max-width: 720px) {
+  .wiki-toc ol { columns: 1; }
+}

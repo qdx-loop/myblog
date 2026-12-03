@@ -260,3 +260,20 @@
 
 /* 音乐页独占整宽（PaperMod 默认正文列 720px 太窄，装不下唱片箱 + 唱机） */
 body:has(.vinyl) .main { max-width: 1200px; }
+
+/* 音乐页到「披头士百科」的入口 */
+.vinyl-head-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.vinyl-wiki-link {
+  font-size: .85rem;
+  color: var(--secondary);
+  text-decoration: none;
+  border-bottom: 1px solid currentColor;
+  opacity: .85;
+}
+.vinyl-wiki-link:hover { opacity: 1; color: var(--primary); }

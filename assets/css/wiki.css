@@ -128,3 +128,22 @@
     margin: 1rem 0;
   }
 }
+
+/* ---------- 版式优化 ---------- */
+/* 维基条目用更宽的正文列（900px 以上放得下信息框 + 两栏引用） */
+body:has(.wiki-article) .main { max-width: 1080px; }
+.wiki-article { font-size: 1.02rem; line-height: 1.85; }
+.wiki-article p { margin: 1em 0; }
+.wiki-article h2, .wiki-article h3, .wiki-article h4 { scroll-margin-top: 80px; }
+.wiki-article h2 + p, .wiki-article h3 + p { margin-top: .6em; }
+.wiki-article table { display: block; overflow-x: auto; }
+.wiki-article blockquote { margin: 1.1rem 0; padding: .4rem 1rem; border-left: 3px solid var(--border, #ddd); color: var(--secondary, #555); }
+/* 参考资料两栏，只在宽屏 */
+@media (min-width: 1000px) {
+  .wiki-article ol.references { columns: 2; column-gap: 2rem; }
+  .wiki-article ol.references li { break-inside: avoid; }
+}
+/* 导航框弱化，避免抢占注意力 */
+.wiki-article .navbox { opacity: .9; border-top: 1px solid var(--border, #eee); padding-top: 1rem; }
+/* PaperMod 会给标题加 # 锚点，维基正文里不需要（目录已提供跳转） */
+.wiki-article .anchor { display: none; }

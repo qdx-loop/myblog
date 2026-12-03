@@ -26,6 +26,8 @@ from bs4 import BeautifulSoup
 
 SITE = Path(__file__).resolve().parent.parent
 UA = "Mozilla/5.0 (compatible; myblog-import/1.0)"
+# 维基 REST 接口按 Accept-Language 做繁简转换，zh-CN 得到简体
+LANG = "zh-CN"
 
 
 def curl_get(url, out=None, timeout=60):
@@ -40,7 +42,8 @@ def curl_get(url, out=None, timeout=60):
 def fetch_html(title):
     url = ("https://zh.wikipedia.org/api/rest_v1/page/html/"
            + urllib.parse.quote(title.replace(" ", "_")))
-    r = subprocess.run(["curl", "-sSL", "--max-time", "90", "--retry", "2", "-A", UA, url],
+    r = subprocess.run(["curl", "-sSL", "--max-time", "90", "--retry", "2",
+                        "-A", UA, "-H", f"Accept-Language: {LANG}", url],
                        capture_output=True)
     if r.returncode != 0 or not r.stdout:
         raise SystemExit(f"抓取失败: {url}")
@@ -100,6 +103,13 @@ def main():
             tag.decompose()
 
     root = soup.select_one("div.mw-parser-output") or soup.body
+    # 新版 REST HTML 把 mw-parser-output 放在 <body> 上；不能把 <body> 塞进页面里
+    if root.name == "body":
+        wrapper = soup.new_tag("div")
+        wrapper["class"] = "mw-parser-output"
+        for child in list(root.children):
+            wrapper.append(child.extract())
+        root = wrapper
 
     expand_variants(root)
 
