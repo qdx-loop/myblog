@@ -93,6 +93,12 @@ theme = 'PaperMod'
   weight = 6
 
 [[menu.main]]
+  identifier = "beatles"
+  name = "披头士"
+  url = "/beatles/"
+  weight = 7
+
+[[menu.main]]
   identifier = "archives"
   name = "归档"
   url = "/archives/"

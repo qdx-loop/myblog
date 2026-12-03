@@ -1,0 +1,130 @@
+/* ==========================================================
+   维基百科条目导入样式（.wiki-article 作用域内）
+   MediaWiki/Parsoid 结构：figure/figcaption、table.infobox、sup.reference
+   ========================================================== */
+.wiki-article {
+  font-size: 1rem;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.wiki-article p { margin: .8em 0; }
+.wiki-article h2 {
+  margin: 2.2rem 0 .7rem;
+  padding-bottom: .35rem;
+  border-bottom: 1px solid var(--border, #333);
+  font-size: 1.45rem;
+  line-height: 1.3;
+}
+.wiki-article h3 { margin: 1.5rem 0 .5rem; font-size: 1.18rem; }
+.wiki-article h4 { margin: 1.1rem 0 .4rem; font-size: 1.05rem; }
+.wiki-article ul, .wiki-article ol { padding-left: 1.6rem; margin: .6em 0; }
+.wiki-article li { margin: .2em 0; }
+.wiki-article a { color: var(--primary, #2563eb); text-decoration: underline; text-underline-offset: 2px; }
+.wiki-article a.new { color: #dc2626; }
+.wiki-article img { max-width: 100%; height: auto; border-radius: 4px; }
+
+/* 图片：Parsoid 用 figure + figcaption */
+.wiki-article figure {
+  margin: 1rem 0 1.1rem;
+  max-width: 100%;
+}
+.wiki-article figure.mw-halign-right,
+.wiki-article figure.mw-halign-left,
+.wiki-article figure[typeof~="mw:File/Thumb"] {
+  float: right;
+  clear: right;
+  width: 300px;
+  max-width: 46%;
+  margin: .3rem 0 .9rem 1.4rem;
+  background: var(--entry, #f6f6f6);
+  border: 1px solid var(--border, #ddd);
+  border-radius: 8px;
+  padding: .4rem;
+}
+.wiki-article figure.mw-halign-left { float: left; margin: .3rem 1.4rem .9rem 0; }
+.wiki-article figcaption {
+  font-size: .8rem;
+  line-height: 1.5;
+  color: var(--secondary, #666);
+  margin-top: .4rem;
+  padding: 0 .2rem;
+}
+
+/* 表格 */
+.wiki-article table {
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: .9rem;
+  max-width: 100%;
+}
+.wiki-article th, .wiki-article td {
+  border: 1px solid var(--border, #ddd);
+  padding: .35rem .6rem;
+  vertical-align: top;
+  text-align: left;
+}
+.wiki-article th { background: rgba(127, 127, 127, .12); }
+.wiki-article table.wikitable { display: block; overflow-x: auto; }
+
+/* 信息框 */
+.wiki-article .infobox {
+  float: right;
+  clear: right;
+  width: 320px;
+  max-width: 46%;
+  margin: .2rem 0 1rem 1.4rem;
+  font-size: .82rem;
+  line-height: 1.55;
+  background: var(--entry, #f6f6f6);
+  border: 1px solid var(--border, #ddd);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.wiki-article .infobox th,
+.wiki-article .infobox td { border: 0; border-bottom: 1px solid var(--border, #e5e5e5); }
+.wiki-article .infobox tr:last-child th,
+.wiki-article .infobox tr:last-child td { border-bottom: 0; }
+.wiki-article .infobox-above,
+.wiki-article .infobox-title { font-size: 1.1rem; font-weight: 700; }
+.wiki-article .infobox img { border-radius: 0; }
+
+/* 脚注 */
+.wiki-article sup.reference { font-size: .72em; line-height: 0; }
+.wiki-article sup.reference a { text-decoration: none; }
+.wiki-article .reflist {
+  margin-top: 2.2rem;
+  padding-top: .8rem;
+  border-top: 1px solid var(--border, #ddd);
+}
+.wiki-article ol.references { font-size: .82rem; line-height: 1.6; padding-left: 1.8rem; }
+.wiki-article .mw-cite-backlink { display: none; }
+.wiki-article .mw-editsection { display: none; }
+
+/* 提示框 / 导航框 */
+.wiki-article .hatnote {
+  font-style: italic;
+  color: var(--secondary, #666);
+  border-left: 3px solid var(--border, #ddd);
+  padding: .15rem .8rem;
+  margin: .9rem 0;
+}
+.wiki-article .navbox { margin-top: 2.4rem; font-size: .82rem; }
+.wiki-article .navbox table { border: 0; background: none; }
+.wiki-article .navbox th, .wiki-article .navbox td { border: 0; padding: .15rem .3rem; background: none; }
+.wiki-article .hlist ul { display: inline; margin: 0; padding: 0; }
+.wiki-article .hlist li { display: inline; }
+.wiki-article .hlist li::after { content: " · "; }
+.wiki-article .hlist li:last-child::after { content: ""; }
+.wiki-article .mw-empty-elt { display: none; }
+
+@media (max-width: 720px) {
+  .wiki-article .infobox,
+  .wiki-article figure.mw-halign-right,
+  .wiki-article figure.mw-halign-left,
+  .wiki-article figure[typeof~="mw:File/Thumb"] {
+    float: none;
+    width: auto;
+    max-width: 100%;
+    margin: 1rem 0;
+  }
+}

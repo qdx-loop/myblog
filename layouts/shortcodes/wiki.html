@@ -1,0 +1,8 @@
+{{- $slug := .Get 0 | default "beatles" -}}
+{{- $css := resources.Get "css/wiki.css" | minify | fingerprint "sha256" -}}
+<link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">
+{{- with resources.Get (printf "wiki/%s-body.html" $slug) -}}
+<div class="wiki-article">{{ .Content | safeHTML }}</div>
+{{- else -}}
+<p class="muted">未找到 wiki 内容：assets/wiki/{{ $slug }}-body.html</p>
+{{- end -}}
