@@ -7,7 +7,7 @@
   {{- $a := . -}}
   {{- $cover := .cover -}}
   {{- with resources.Get (printf "covers/%s" (path.Base .cover)) -}}
-    {{- $cover = (. | fingerprint "sha256").RelPermalink -}}
+    {{- $cover = (.Resize "360x360 webp q82").RelPermalink -}}
   {{- end -}}
   {{- $albums = $albums | append (merge . (dict "cover" $cover)) -}}
 {{- end -}}
@@ -22,7 +22,7 @@
       {{- range $i, $a := $albums }}
       <button class="sleeve" type="button" data-album="{{ $a.id }}" aria-label="播放 {{ $a.title }}">
         <span class="sleeve-art">
-          <img src="{{ $a.cover }}" alt="{{ $a.title }} 封面" loading="lazy" width="600" height="600">
+          <img src="{{ $a.cover }}" alt="{{ $a.title }} 封面" loading="lazy" decoding="async" width="360" height="360">
         </span>
         <span class="sleeve-meta">
           <b>{{ $a.title }}</b>

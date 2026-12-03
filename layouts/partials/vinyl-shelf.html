@@ -13,12 +13,12 @@
       {{- range $i, $a := $albums }}
       {{- $cover := $a.cover }}
       {{- with resources.Get (printf "covers/%s" (path.Base $a.cover)) }}
-        {{- $cover = (. | fingerprint "sha256").RelPermalink }}
+        {{- $cover = (.Resize "128x128 webp q82").RelPermalink }}
       {{- end }}
       <li class="shelf-item" style="--i: {{ $i }}">
         <a class="disc" href="/music/?album={{ $a.id }}" aria-label="播放 {{ $a.title }}">
           <span class="disc-grooves" aria-hidden="true"></span>
-          <img src="{{ $cover }}" alt="{{ $a.title }} 封面" loading="lazy" width="600" height="600">
+          <img src="{{ $cover }}" alt="{{ $a.title }} 封面" loading="lazy" decoding="async" width="128" height="128">
           <span class="disc-hole" aria-hidden="true"></span>
         </a>
         <span class="disc-title">{{ $a.title }}</span>
