@@ -1,0 +1,71 @@
+{{- define "main" }}
+{{ $css := resources.Get "css/vinyl.css" | minify | fingerprint "sha256" }}
+<link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">
+<div class="vinyl" id="vinylApp">
+  <header class="vinyl-head">
+    <h1>音乐</h1>
+    <p class="vinyl-sub">把唱片拖到唱机上播放 · 点击转动的唱片查看曲目</p>
+  </header>
+
+  <div class="vinyl-stage">
+    <section class="crate" aria-label="唱片箱">
+      {{- range $i, $a := hugo.Data.albums }}
+      <button class="sleeve" type="button" data-album="{{ $a.id }}" aria-label="播放 {{ $a.title }}">
+        <span class="sleeve-art">
+          <img src="{{ $a.cover }}" alt="{{ $a.title }} 封面" loading="lazy" width="600" height="600">
+        </span>
+        <span class="sleeve-meta">
+          <b>{{ $a.title }}</b>
+          <small>{{ $a.artist }}{{ with $a.note }} · {{ . }}{{ end }}</small>
+        </span>
+      </button>
+      {{- end }}
+    </section>
+
+    <section class="deck" id="deck" aria-label="唱机">
+      <div class="platter" id="platter">
+        <div class="record" id="record" data-spin="0">
+          <div class="record-grooves" aria-hidden="true"></div>
+          <img class="record-label" id="recordLabel" alt="" src="">
+          <div class="record-hole" aria-hidden="true"></div>
+        </div>
+        <div class="spindle" aria-hidden="true"></div>
+      </div>
+      <div class="arm-base" aria-hidden="true"></div>
+      <div class="tonearm" id="tonearm" aria-hidden="true"><span class="arm-head"></span></div>
+      <div class="deck-hint" id="deckHint">把唱片拖到这里</div>
+
+      <div class="transport">
+        <button class="tbtn" id="btnPrev" type="button" title="上一首" aria-label="上一首">⏮</button>
+        <button class="tbtn tbtn-main" id="btnPlay" type="button" title="播放/暂停" aria-label="播放或暂停">▶</button>
+        <button class="tbtn" id="btnNext" type="button" title="下一首" aria-label="下一首">⏭</button>
+        <span class="time" id="timeNow">0:00</span>
+        <input class="seek" id="seek" type="range" min="0" max="1000" value="0" aria-label="播放进度">
+        <span class="time" id="timeTotal">0:00</span>
+        <button class="tbtn tbtn-ghost" id="btnList" type="button" title="曲目列表" aria-label="曲目列表">☰</button>
+        <button class="tbtn tbtn-ghost" id="btnMute" type="button" title="静音" aria-label="静音">🔊</button>
+        <input class="vol" id="vol" type="range" min="0" max="100" value="80" aria-label="音量">
+      </div>
+    </section>
+  </div>
+
+  <aside class="playlist" id="playlist" hidden aria-label="曲目列表">
+    <div class="playlist-head">
+      <img id="plCover" alt="" src="">
+      <div class="pl-meta">
+        <strong id="plTitle">未选择专辑</strong>
+        <small id="plArtist"></small>
+      </div>
+      <button class="tbtn tbtn-ghost" id="btnCloseList" type="button" aria-label="关闭曲目列表">×</button>
+    </div>
+    <ol class="pl-tracks" id="plTracks"></ol>
+  </aside>
+
+  <audio id="audio" preload="metadata"></audio>
+  <noscript><p class="vinyl-noscript">曲目列表：{{ range hugo.Data.albums }}<br>{{ .artist }} — {{ .title }}{{ end }}</p></noscript>
+</div>
+
+<script type="application/json" id="vinylData">{{ hugo.Data.albums | jsonify | safeJS }}</script>
+{{ $js := resources.Get "js/vinyl.js" | minify | fingerprint "sha256" }}
+<script src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" defer></script>
+{{- end }}

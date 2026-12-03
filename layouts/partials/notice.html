@@ -1,5 +1,5 @@
 {{- /* 全站通告横幅：数据来自 data/notice.toml，enabled=false 时不输出任何内容 */ -}}
-{{- $n := site.Data.notice -}}
+{{- $n := hugo.Data.notice -}}
 {{- if and $n $n.enabled $n.text -}}
 {{- $level := $n.level | default "info" -}}
 {{- $nid := $n.id | default "default" -}}

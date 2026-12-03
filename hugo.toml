@@ -87,6 +87,12 @@ theme = 'PaperMod'
   weight = 4
 
 [[menu.main]]
+  identifier = "music"
+  name = "音乐"
+  url = "/music/"
+  weight = 6
+
+[[menu.main]]
   identifier = "archives"
   name = "归档"
   url = "/archives/"

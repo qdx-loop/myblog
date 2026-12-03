@@ -5,7 +5,7 @@
 {{- /* Head custom content area end */ -}}
 
 {{- /* 全站通告：已关闭过的访客在首帧就隐藏，避免闪烁（样式见 assets/css/extended/custom.css） */ -}}
-{{- with site.Data.notice }}
+{{- with hugo.Data.notice }}
 {{- if and .enabled .text .dismissible }}
 <style>.notice-off .site-notice{display:none}</style>
 <script>

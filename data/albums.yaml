@@ -1,0 +1,296 @@
+- id: sgt-pepper-s-lonely-hearts-club-band-2017-mix
+  title: Sgt. Pepper's Lonely Hearts Club Band
+  artist: The Beatles
+  note: 2017 Mix
+  year: 1967
+  cover: /covers/sgt-pepper-s-lonely-hearts-club-band-2017-mix.jpg
+  tracks:
+  - title: Sgt. Pepper's Lonely Hearts Club Band
+    src: /music/sgt-pepper-s-lonely-hearts-club-band-2017-mix/01.mp3
+    duration: 122
+  - title: With A Little Help From My Friends
+    src: /music/sgt-pepper-s-lonely-hearts-club-band-2017-mix/02.mp3
+    duration: 165
+  - title: Lucy In The Sky With Diamonds
+    src: /music/sgt-pepper-s-lonely-hearts-club-band-2017-mix/03.mp3
+    duration: 208
+  - title: Getting Better
+    src: /music/sgt-pepper-s-lonely-hearts-club-band-2017-mix/04.mp3
+    duration: 167
+  - title: Fixing A Hole
+    src: /music/sgt-pepper-s-lonely-hearts-club-band-2017-mix/05.mp3
+    duration: 158
+  - title: She's Leaving Home
+    src: /music/sgt-pepper-s-lonely-hearts-club-band-2017-mix/06.mp3
+    duration: 206
+  - title: Being For The Benefit Of Mr. Kite!
+    src: /music/sgt-pepper-s-lonely-hearts-club-band-2017-mix/07.mp3
+    duration: 159
+  - title: Within You Without You
+    src: /music/sgt-pepper-s-lonely-hearts-club-band-2017-mix/08.mp3
+    duration: 308
+  - title: When I'm Sixty-Four
+    src: /music/sgt-pepper-s-lonely-hearts-club-band-2017-mix/09.mp3
+    duration: 160
+  - title: Lovely Rita
+    src: /music/sgt-pepper-s-lonely-hearts-club-band-2017-mix/10.mp3
+    duration: 166
+  - title: Good Morning Good Morning
+    src: /music/sgt-pepper-s-lonely-hearts-club-band-2017-mix/11.mp3
+    duration: 155
+  - title: Sgt. Pepper's Lonely Hearts Club Band (Reprise) [2017 Mix]
+    src: /music/sgt-pepper-s-lonely-hearts-club-band-2017-mix/12.mp3
+    duration: 81
+  - title: A Day In The Life
+    src: /music/sgt-pepper-s-lonely-hearts-club-band-2017-mix/13.mp3
+    duration: 331
+- id: revolver-2022-mix
+  title: Revolver
+  artist: The Beatles
+  note: 2022 Mix
+  year: 1966
+  cover: /covers/revolver-2022-mix.jpg
+  tracks:
+  - title: Taxman
+    src: /music/revolver-2022-mix/01.mp3
+    duration: 158
+  - title: Eleanor Rigby
+    src: /music/revolver-2022-mix/02.mp3
+    duration: 127
+  - title: I'm Only Sleeping
+    src: /music/revolver-2022-mix/03.mp3
+    duration: 180
+  - title: Love You To
+    src: /music/revolver-2022-mix/04.mp3
+    duration: 180
+  - title: Here, There and Everywhere
+    src: /music/revolver-2022-mix/05.mp3
+    duration: 145
+  - title: Yellow Submarine
+    src: /music/revolver-2022-mix/06.mp3
+    duration: 159
+  - title: She Said She Said
+    src: /music/revolver-2022-mix/07.mp3
+    duration: 156
+  - title: Good Day Sunshine
+    src: /music/revolver-2022-mix/08.mp3
+    duration: 129
+  - title: And Your Bird Can Sing
+    src: /music/revolver-2022-mix/09.mp3
+    duration: 121
+  - title: For No One
+    src: /music/revolver-2022-mix/10.mp3
+    duration: 120
+  - title: Doctor Robert
+    src: /music/revolver-2022-mix/11.mp3
+    duration: 134
+  - title: I Want to Tell You
+    src: /music/revolver-2022-mix/12.mp3
+    duration: 148
+  - title: Got to Get You Into My Life
+    src: /music/revolver-2022-mix/13.mp3
+    duration: 150
+  - title: Tomorrow Never Knows
+    src: /music/revolver-2022-mix/14.mp3
+    duration: 178
+- id: the-beatles-white-album-2018-mix
+  title: The Beatles (White Album)
+  artist: The Beatles
+  note: 2018 Mix
+  year: 1968
+  cover: /covers/the-beatles-white-album-2018-mix.jpg
+  tracks:
+  - title: Back In The U.S.S.R.
+    src: /music/the-beatles-white-album-2018-mix/01.mp3
+    duration: 163
+  - title: Dear Prudence
+    src: /music/the-beatles-white-album-2018-mix/02.mp3
+    duration: 235
+  - title: Glass Onion
+    src: /music/the-beatles-white-album-2018-mix/03.mp3
+    duration: 138
+  - title: Ob-La-Di, Ob-La-Da
+    src: /music/the-beatles-white-album-2018-mix/04.mp3
+    duration: 189
+  - title: Wild Honey Pie
+    src: /music/the-beatles-white-album-2018-mix/05.mp3
+    duration: 53
+  - title: The Continuing Story Of Bungalow Bill
+    src: /music/the-beatles-white-album-2018-mix/06.mp3
+    duration: 194
+  - title: While My Guitar Gently Weeps
+    src: /music/the-beatles-white-album-2018-mix/07.mp3
+    duration: 285
+  - title: Happiness Is A Warm Gun
+    src: /music/the-beatles-white-album-2018-mix/08.mp3
+    duration: 165
+  - title: Martha My Dear
+    src: /music/the-beatles-white-album-2018-mix/09.mp3
+    duration: 148
+  - title: I'm So Tired
+    src: /music/the-beatles-white-album-2018-mix/10.mp3
+    duration: 123
+  - title: Blackbird
+    src: /music/the-beatles-white-album-2018-mix/11.mp3
+    duration: 138
+  - title: Piggies
+    src: /music/the-beatles-white-album-2018-mix/12.mp3
+    duration: 124
+  - title: Rocky Raccoon
+    src: /music/the-beatles-white-album-2018-mix/13.mp3
+    duration: 213
+  - title: Don't Pass Me By
+    src: /music/the-beatles-white-album-2018-mix/14.mp3
+    duration: 230
+  - title: Why Don't We Do It In The Road
+    src: /music/the-beatles-white-album-2018-mix/15.mp3
+    duration: 102
+  - title: I Will
+    src: /music/the-beatles-white-album-2018-mix/16.mp3
+    duration: 106
+  - title: Julia
+    src: /music/the-beatles-white-album-2018-mix/17.mp3
+    duration: 176
+  - title: Birthday
+    src: /music/the-beatles-white-album-2018-mix/18.mp3
+    duration: 162
+  - title: Yer Blues
+    src: /music/the-beatles-white-album-2018-mix/19.mp3
+    duration: 241
+  - title: Mother Nature's Son
+    src: /music/the-beatles-white-album-2018-mix/20.mp3
+    duration: 168
+  - title: Everybody's Got Something To Hide Except Me And My Monkey
+    src: /music/the-beatles-white-album-2018-mix/21.mp3
+    duration: 145
+  - title: Sexy Sadie
+    src: /music/the-beatles-white-album-2018-mix/22.mp3
+    duration: 195
+  - title: Helter Skelter
+    src: /music/the-beatles-white-album-2018-mix/23.mp3
+    duration: 270
+  - title: Long, Long, Long
+    src: /music/the-beatles-white-album-2018-mix/24.mp3
+    duration: 186
+  - title: Revolution 1
+    src: /music/the-beatles-white-album-2018-mix/25.mp3
+    duration: 256
+  - title: Honey Pie
+    src: /music/the-beatles-white-album-2018-mix/26.mp3
+    duration: 161
+  - title: Savoy Truffle
+    src: /music/the-beatles-white-album-2018-mix/27.mp3
+    duration: 174
+  - title: Cry Baby Cry
+    src: /music/the-beatles-white-album-2018-mix/28.mp3
+    duration: 182
+  - title: Revolution 9
+    src: /music/the-beatles-white-album-2018-mix/29.mp3
+    duration: 501
+  - title: Good Night
+    src: /music/the-beatles-white-album-2018-mix/30.mp3
+    duration: 195
+- id: 21-ungarische-t-nze
+  title: 21 Ungarische Tänze
+  artist: Brahms · Abbado / Wiener Philharmoniker
+  note: ''
+  year: 1982
+  cover: /covers/21-ungarische-t-nze.jpg
+  tracks:
+  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.1 In G Minor
+    src: /music/21-ungarische-t-nze/01.mp3
+    duration: 175
+  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.10 In F
+    src: /music/21-ungarische-t-nze/02.mp3
+    duration: 98
+  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.11 In D Minor
+    src: /music/21-ungarische-t-nze/03.mp3
+    duration: 149
+  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.12 In D Minor
+    src: /music/21-ungarische-t-nze/04.mp3
+    duration: 139
+  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.13 In D
+    src: /music/21-ungarische-t-nze/05.mp3
+    duration: 99
+  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.14 In D Minor
+    src: /music/21-ungarische-t-nze/06.mp3
+    duration: 95
+  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.15 In B Flat
+    src: /music/21-ungarische-t-nze/07.mp3
+    duration: 163
+  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.16 In F Minor Major - Hungarian Dance No.16 In F Minor Major
+    src: /music/21-ungarische-t-nze/08.mp3
+    duration: 140
+  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.18 In D
+    src: /music/21-ungarische-t-nze/09.mp3
+    duration: 87
+  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.19 In B Minor
+    src: /music/21-ungarische-t-nze/10.mp3
+    duration: 119
+  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.2 In D Minor
+    src: /music/21-ungarische-t-nze/11.mp3
+    duration: 159
+  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.20 In E Minor
+    src: /music/21-ungarische-t-nze/12.mp3
+    duration: 146
+  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.3 In F
+    src: /music/21-ungarische-t-nze/13.mp3
+    duration: 139
+  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.4 In F Sharp Minor
+    src: /music/21-ungarische-t-nze/14.mp3
+    duration: 249
+  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.5 in G Minor, WoO 1 No.5 - Orchestrated by Martin Schmeling ( -1943) - Hungarian Dance No.5 In G Minor, WoO 1
+    src: /music/21-ungarische-t-nze/15.mp3
+    duration: 139
+  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.6 In D Flat
+    src: /music/21-ungarische-t-nze/16.mp3
+    duration: 186
+  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.7 In F Hungarian Dance No. 7 In A
+    src: /music/21-ungarische-t-nze/17.mp3
+    duration: 99
+  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.8 In A Minor
+    src: /music/21-ungarische-t-nze/18.mp3
+    duration: 170
+  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.9 In E Minor
+    src: /music/21-ungarische-t-nze/19.mp3
+    duration: 99
+- id: abbey-road-full
+  title: Abbey Road
+  artist: The Beatles
+  note: 整轨
+  year: 0
+  cover: /covers/abbey-road-full.jpg
+  tracks:
+  - title: Abbey Road（整轨）
+    src: /music/abbey-road-full/01.mp3
+    duration: 2850
+- id: help-full
+  title: Help!
+  artist: The Beatles
+  note: 整轨
+  year: 0
+  cover: /covers/help-full.jpg
+  tracks:
+  - title: Help!（整轨）
+    src: /music/help-full/01.mp3
+    duration: 2030
+- id: magical-mystery-tour-full
+  title: Magical Mystery Tour
+  artist: The Beatles
+  note: 整轨
+  year: 0
+  cover: /covers/magical-mystery-tour-full.jpg
+  tracks:
+  - title: Magical Mystery Tour（整轨）
+    src: /music/magical-mystery-tour-full/01.mp3
+    duration: 2192
+- id: rubber-soul-full
+  title: Rubber Soul
+  artist: The Beatles
+  note: 整轨
+  year: 0
+  cover: /covers/rubber-soul-full.jpg
+  tracks:
+  - title: Rubber Soul（整轨）
+    src: /music/rubber-soul-full/01.mp3
+    duration: 2133
