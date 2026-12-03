@@ -41,7 +41,7 @@ bash console/run.sh     # 控制台 http://127.0.0.1:8787
 
 - 数据：`data/albums.yaml`（专辑 / 曲目 / 时长 / 封面），由 `tools/build_music.py` 生成
 - 音频：`static/music/<专辑 id>/NN.mp3`（默认 64 kbps，单文件需 < 25 MB —— Cloudflare Pages 上限）
-- 封面：优先从音频内嵌图提取，没有则用脚本生成同风格封面
+- 封面：优先从音频内嵌图提取；没有则从 Deezer / iTunes 公共接口下载（1000/600px）；都失败才生成本地风格封面
 
 重新扫描本地音乐库（跳过已存在的 mp3，只补新增/缺失）：
 

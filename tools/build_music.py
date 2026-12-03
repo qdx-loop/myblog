@@ -11,6 +11,7 @@ import json
 import os
 import re
 import subprocess
+import urllib.parse
 from html import escape
 from pathlib import Path
 
@@ -63,6 +64,119 @@ def extract_cover(src, dst):
         ["ffmpeg", "-y", "-v", "quiet", "-i", str(src), "-map", "0:v:0", "-frames:v", "1", str(dst)],
         capture_output=True)
     return r.returncode == 0 and dst.exists() and dst.stat().st_size > 2000
+
+
+# 某些专辑在 Deezer 上要用别的搜索词
+COVER_QUERY = {
+    "The Beatles (White Album)": "The White Album",
+    "21 Ungarische Tänze": "Ungarische Tänze Abbado",
+}
+
+
+def _curl_json(url):
+    r = subprocess.run(
+        ["curl", "-sSL", "--max-time", "25", "--retry", "1",
+         "-A", "Mozilla/5.0 (X11; Linux x86_64)", url],
+        capture_output=True, text=True)
+    if r.returncode != 0:
+        return None
+    body = r.stdout.lstrip()
+    if not body.startswith(("{", "[")):
+        return None
+    try:
+        return json.loads(body)
+    except Exception:
+        return None
+
+
+def _download_image(url, dst):
+    r = subprocess.run(
+        ["curl", "-sSL", "--max-time", "60", "--retry", "2", "-A", "Mozilla/5.0", "-o", str(dst), url],
+        capture_output=True)
+    if r.returncode != 0 or not dst.exists() or dst.stat().st_size < 3000:
+        if dst.exists():
+            dst.unlink()
+        return False
+    head = dst.open("rb").read(8)
+    if not (head.startswith(b"\xff\xd8\xff") or head.startswith(b"\x89PNG\r\n\x1a\n")):
+        dst.unlink()
+        return False
+    # 尺寸校验（纯白封面文件很小，不能用体积判断）
+    dim = subprocess.run(["identify", "-format", "%w %h", str(dst)],
+                         capture_output=True, text=True).stdout.split()
+    if len(dim) != 2 or min(int(dim[0]), int(dim[1])) < 300:
+        dst.unlink()
+        return False
+    return True
+
+
+def _norm(v):
+    return re.sub(r"\s*\(.*?\)\s*", " ", v or "").strip().lower()
+
+
+def _score(name, base):
+    n = _norm(name)
+    if n == base:
+        return (0, len(name))
+    if base and (n.startswith(base) or base in n):
+        return (100 + abs(len(n) - len(base)), len(name))
+    return None
+
+
+def _from_deezer(title, artist):
+    q = urllib.parse.quote(f"{artist} {COVER_QUERY.get(title, title)}")
+    data = _curl_json(f"https://api.deezer.com/search/album?q={q}&limit=10")
+    if not data:
+        return None
+    base = _norm(title)
+    best = None
+    for a in data.get("data", []):
+        name = a.get("title") or ""
+        who = ((a.get("artist") or {}).get("name") or "").lower()
+        if artist.lower() not in who:
+            continue
+        sc = _score(name, base)
+        if sc is None:
+            continue
+        sc = sc + (a.get("nb_tracks") or 0,)
+        if best is None or sc < best[0]:
+            best = (sc, a.get("cover_xl") or a.get("cover_big"))
+    return best[1] if best else None
+
+
+def _from_itunes(title, artist):
+    q = urllib.parse.quote(f"{artist} {COVER_QUERY.get(title, title)}")
+    data = _curl_json(f"https://itunes.apple.com/search?term={q}&entity=album&limit=25&country=us")
+    if not data:
+        return None
+    base = _norm(title)
+    best = None
+    for a in data.get("results", []):
+        name = a.get("collectionName") or ""
+        who = (a.get("artistName") or "").lower()
+        if artist.lower() not in who:
+            continue
+        sc = _score(name, base)
+        if sc is None:
+            continue
+        if best is None or sc < best[0]:
+            best = (sc, a.get("artworkUrl100"))
+    if not best or not best[1]:
+        return None
+    return best[1].replace("100x100bb", "600x600bb")
+
+
+def fetch_cover(title, artist, dst):
+    """网上下载专辑封面：Deezer → iTunes → 失败返回 False。
+
+    用 curl 而不是 urllib：两家都会对 python-urllib 的默认 UA 返回 403。
+    """
+    artist_key = artist.split(" · ")[0].split(" / ")[0].strip()
+    for provider in (_from_deezer, _from_itunes):
+        url = provider(title, artist_key)
+        if url and _download_image(url, dst):
+            return True
+    return False
 
 
 def gen_cover(dst, title, artist):
@@ -170,7 +284,9 @@ def main():
                 "duration": round(dur),
             })
         if not cover.exists():
-            gen_cover(cover, g["title"], g["artist"])
+            if not fetch_cover(g["title"], g["artist"], cover):
+                gen_cover(cover, g["title"], g["artist"])
+                print(f"       (封面未找到，已生成) {g['title']}")
         albums.append({"id": aid, "title": g["title"], "artist": g["artist"], "note": g["note"],
                        "year": g["year"], "cover": f"/covers/{cover.name}", "tracks": tracks})
         print(f"[album] {g['title']} ({len(tracks)} tracks)")
@@ -195,7 +311,9 @@ def main():
                 to_mp3(f, out)
             cover = COVER_OUT / f"{aid}.jpg"
             if not cover.exists() and not extract_cover(f, cover):
-                gen_cover(cover, base, "The Beatles")
+                if not fetch_cover(base, "The Beatles", cover):
+                    gen_cover(cover, base, "The Beatles")
+                    print(f"       (封面未找到，已生成) {base}")
             albums.append({
                 "id": aid, "title": base, "artist": "The Beatles", "note": "整轨", "year": 0,
                 "cover": f"/covers/{cover.name}",
