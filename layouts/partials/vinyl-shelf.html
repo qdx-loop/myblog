@@ -1,0 +1,30 @@
+{{- /* 首页底部：悬浮唱片墙（点击进入 /music/?album=id） */ -}}
+{{- $albums := hugo.Data.albums -}}
+{{- with $albums }}
+{{- $css := resources.Get "css/vinyl-shelf.css" | minify | fingerprint "sha256" }}
+<link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">
+<section class="shelf" aria-labelledby="shelf-title">
+  <div class="shelf-head">
+    <h2 id="shelf-title">音乐</h2>
+    <a class="shelf-more" href="/music/">全部专辑 →</a>
+  </div>
+  <div class="shelf-wood">
+    <ul class="shelf-list">
+      {{- range $i, $a := $albums }}
+      {{- $cover := $a.cover }}
+      {{- with resources.Get (printf "covers/%s" (path.Base $a.cover)) }}
+        {{- $cover = (. | fingerprint "sha256").RelPermalink }}
+      {{- end }}
+      <li class="shelf-item" style="--i: {{ $i }}">
+        <a class="disc" href="/music/?album={{ $a.id }}" aria-label="播放 {{ $a.title }}">
+          <span class="disc-grooves" aria-hidden="true"></span>
+          <img src="{{ $cover }}" alt="{{ $a.title }} 封面" loading="lazy" width="600" height="600">
+          <span class="disc-hole" aria-hidden="true"></span>
+        </a>
+        <span class="disc-title">{{ $a.title }}</span>
+      </li>
+      {{- end }}
+    </ul>
+  </div>
+</section>
+{{- end }}

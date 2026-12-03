@@ -293,6 +293,16 @@
   });
 
   /* ---------- 启动 ---------- */
+  // 首页唱片墙跳到 ?album=<id> 时，直接装载该专辑（不自动播放）
+  var wanted = null;
+  try { wanted = new URLSearchParams(location.search).get("album"); } catch (e) {}
+  if (wanted && byId[wanted]) {
+    state.albumId = wanted;
+    state.index = 0;
+    markPlayingSleeve();
+    loadTrack(false);
+    return;
+  }
   var last = restore();
   if (last) {
     state.albumId = last.albumId;

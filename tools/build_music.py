@@ -23,6 +23,7 @@ AUDIO_OUT = SITE / "static/music"
 COVER_OUT = SITE / "assets/covers"   # 走 Hugo 资源管道，换图自动换 URL
 DATA_OUT = SITE / "data/albums.yaml"
 BITRATE = os.environ.get("MUSIC_BITRATE", "64k")
+SPLIT_FULL = os.environ.get("MUSIC_SPLIT", "1") != "0"   # 整轨专辑按 iTunes 曲目表切分
 
 # 目录 → 专辑（标题, 艺术家, 备注, 年份）；同一张专辑可以分散在多个目录
 FOLDER_MAP = {
@@ -30,7 +31,6 @@ FOLDER_MAP = {
     "收藏夹(1)": ("Revolver", "The Beatles", "2022 Mix", 1966),
     "搜索结果(3)": ("The Beatles (White Album)", "The Beatles", "2018 Mix", 1968),
     "搜索结果(4)": ("The Beatles (White Album)", "The Beatles", "2018 Mix", 1968),
-    "mu": ("21 Ungarische Tänze", "Brahms · Abbado / Wiener Philharmoniker", "", 1982),
 }
 SKIP_DIRS = {"搜索结果(1)", "搜索结果(2)"}          # 与 收藏夹 / 收藏夹(1) 重复
 FULL_ALBUM_KEEP = {"Abbey Road", "Help!", "Magical Mystery Tour", "Rubber Soul"}
@@ -226,6 +226,66 @@ def gen_cover(dst, title, artist):
     svg_path.unlink(missing_ok=True)
 
 
+def itunes_tracks(title, artist):
+    """用 iTunes 查专辑曲目表：[(序号, 曲名, 毫秒)]，失败返回 None。"""
+    q = urllib.parse.quote(f"{artist} {COVER_QUERY.get(title, title)}")
+    data = _curl_json(f"https://itunes.apple.com/search?term={q}&entity=album&limit=25&country=us")
+    if not data:
+        return None
+    base = _norm(title)
+    best = None
+    for a in data.get("results", []):
+        name = a.get("collectionName") or ""
+        who = (a.get("artistName") or "").lower()
+        if artist.lower() not in who:
+            continue
+        sc = _score(name, base)
+        if sc is None:
+            continue
+        if best is None or sc < best[0]:
+            best = (sc, a)
+    if not best:
+        return None
+    cid = best[1].get("collectionId")
+    if not cid:
+        return None
+    look = _curl_json(f"https://itunes.apple.com/lookup?id={cid}&entity=song&limit=300")
+    if not look:
+        return None
+    songs = [x for x in look.get("results", []) if x.get("wrapperType") == "track" and x.get("trackTimeMillis")]
+    if len(songs) < 2:
+        return None
+    songs.sort(key=lambda x: x.get("trackNumber") or 0)
+    out = []
+    for i, x in enumerate(songs, 1):
+        name = re.sub(r"\s*\((?:\d{4} )?(?:Remix|Remaster(?:ed)?|Mix|Mono|Stereo|Super Deluxe)[^)]*\)\s*$", "", x.get("trackName") or "").strip()
+        out.append((i, name or f"Track {i}", int(x["trackTimeMillis"])))
+    return out
+
+
+def split_by_tracks(src, outdir, tracks, src_duration):
+    """按曲目表累计时长按比例切分（源文件与官方时长可能存在几秒偏差，按比例缩放）。"""
+    total_ms = sum(t[2] for t in tracks)
+    if total_ms <= 0 or not src_duration:
+        return None
+    outdir.mkdir(parents=True, exist_ok=True)
+    made = []
+    cum = 0
+    for i, (num, name, ms) in enumerate(tracks, 1):
+        start = src_duration * cum / total_ms
+        cum += ms
+        end = src_duration * (cum - 1) / total_ms if i == len(tracks) else src_duration * cum / total_ms
+        end = min(end, src_duration)
+        if end - start < 1:
+            continue
+        out = outdir / f"{i:02d}.mp3"
+        subprocess.run(
+            ["ffmpeg", "-y", "-v", "quiet", "-ss", f"{start:.3f}", "-to", f"{end:.3f}",
+             "-i", str(src), "-c", "copy", "-map_metadata", "-1", str(out)], check=True)
+        made.append({"title": name, "src": f"/music/{outdir.name}/{out.name}", "duration": round(end - start)})
+    return made or None
+
+
 def to_mp3(src, dst):
     subprocess.run(
         ["ffmpeg", "-y", "-v", "quiet", "-i", str(src), "-vn", "-map_metadata", "-1",
@@ -303,24 +363,61 @@ def main():
                 continue
             info = probe(f)
             dur = float(info["format"].get("duration") or 0)
-            aid = slug(base) + "-full"
+            aid = slug(base)
             outdir = AUDIO_OUT / aid
             outdir.mkdir(parents=True, exist_ok=True)
-            out = outdir / "01.mp3"
-            if not out.exists():
-                to_mp3(f, out)
+
+            # 复用之前转好的整轨文件，避免重复转码
+            src_mp3 = None
+            for cand in (AUDIO_OUT / f"{aid}-full" / "01.mp3", AUDIO_OUT / f"{aid}-full2" / "01.mp3", outdir / "01.mp3"):
+                if cand.exists():
+                    src_mp3 = cand
+                    break
+            if src_mp3 is None:
+                src_mp3 = outdir / "_source.mp3"
+                if not src_mp3.exists():
+                    to_mp3(f, src_mp3)
+                dur = float(probe(src_mp3)["format"].get("duration") or dur)
+
+            tracks = None
+            if SPLIT_FULL:
+                meta = itunes_tracks(base, "The Beatles")
+                if meta:
+                    tracks = split_by_tracks(src_mp3, outdir, meta, dur)
+                    if tracks:
+                        print(f"[split] {base} → {len(tracks)} 首")
+            if not tracks:
+                single = outdir / "01.mp3"
+                if src_mp3 != single and not single.exists():
+                    single.write_bytes(src_mp3.read_bytes())
+                tracks = [{"title": f"{base}（整轨）", "src": f"/music/{aid}/01.mp3", "duration": round(dur)}]
+
+            # 清理中间产物
+            for junk in (outdir / "_source.mp3", AUDIO_OUT / f"{aid}-full"):
+                if junk == outdir / "_source.mp3" and tracks and any(t["src"].endswith("/01.mp3") for t in tracks):
+                    continue
+                if junk.exists():
+                    if junk.is_dir():
+                        import shutil as _sh
+                        _sh.rmtree(junk, ignore_errors=True)
+                    else:
+                        junk.unlink(missing_ok=True)
+
             cover = COVER_OUT / f"{aid}.jpg"
+            if not cover.exists():
+                old_cover = COVER_OUT / f"{aid}-full.jpg"
+                if old_cover.exists():
+                    cover.write_bytes(old_cover.read_bytes())
+                    old_cover.unlink(missing_ok=True)
             if not cover.exists() and not extract_cover(f, cover):
                 if not fetch_cover(base, "The Beatles", cover):
                     gen_cover(cover, base, "The Beatles")
                     print(f"       (封面未找到，已生成) {base}")
             albums.append({
-                "id": aid, "title": base, "artist": "The Beatles", "note": "整轨", "year": 0,
-                "cover": f"/covers/{cover.name}",
-                "tracks": [{"title": f"{base}（整轨）", "src": f"/music/{aid}/01.mp3",
-                            "duration": round(dur)}],
+                "id": aid, "title": base, "artist": "The Beatles",
+                "note": "" if len(tracks) > 1 else "整轨", "year": 0,
+                "cover": f"/covers/{cover.name}", "tracks": tracks,
             })
-            print(f"[full]  {base} ({dur / 60:.0f} min)")
 
     DATA_OUT.parent.mkdir(parents=True, exist_ok=True)
     DATA_OUT.write_text(yaml.safe_dump(albums, allow_unicode=True, sort_keys=False, width=4096),

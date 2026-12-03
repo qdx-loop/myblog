@@ -39,7 +39,9 @@ bash console/run.sh     # 控制台 http://127.0.0.1:8787
 
 黑胶唱机：把左侧唱片拖到唱机上播放；点击转动的唱片查看/切换该专辑曲目；移动端点按封面即播放。
 
-- 数据：`data/albums.yaml`（专辑 / 曲目 / 时长 / 封面），由 `tools/build_music.py` 生成
+- 数据：`data/albums.yaml`（7 张披头士专辑 / 116 首），由 `tools/build_music.py` 生成
+- 整轨专辑会按 iTunes 曲目表自动切分成单曲（`MUSIC_SPLIT=0` 可关闭）
+- 首页底部有「唱片墙」，点任意唱片跳到 `/music/?album=<id>` 并装载该专辑
 - 音频：`static/music/<专辑 id>/NN.mp3`（默认 64 kbps，单文件需 < 25 MB —— Cloudflare Pages 上限）
 - 封面：优先从音频内嵌图提取；没有则从 Deezer / iTunes 公共接口下载（1000/600px）；都失败才生成本地风格封面
 

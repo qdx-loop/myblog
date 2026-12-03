@@ -190,107 +190,208 @@
   - title: Good Night
     src: /music/the-beatles-white-album-2018-mix/30.mp3
     duration: 195
-- id: 21-ungarische-t-nze
-  title: 21 Ungarische Tänze
-  artist: Brahms · Abbado / Wiener Philharmoniker
-  note: ''
-  year: 1982
-  cover: /covers/21-ungarische-t-nze.jpg
-  tracks:
-  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.1 In G Minor
-    src: /music/21-ungarische-t-nze/01.mp3
-    duration: 175
-  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.10 In F
-    src: /music/21-ungarische-t-nze/02.mp3
-    duration: 98
-  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.11 In D Minor
-    src: /music/21-ungarische-t-nze/03.mp3
-    duration: 149
-  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.12 In D Minor
-    src: /music/21-ungarische-t-nze/04.mp3
-    duration: 139
-  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.13 In D
-    src: /music/21-ungarische-t-nze/05.mp3
-    duration: 99
-  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.14 In D Minor
-    src: /music/21-ungarische-t-nze/06.mp3
-    duration: 95
-  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.15 In B Flat
-    src: /music/21-ungarische-t-nze/07.mp3
-    duration: 163
-  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.16 In F Minor Major - Hungarian Dance No.16 In F Minor Major
-    src: /music/21-ungarische-t-nze/08.mp3
-    duration: 140
-  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.18 In D
-    src: /music/21-ungarische-t-nze/09.mp3
-    duration: 87
-  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.19 In B Minor
-    src: /music/21-ungarische-t-nze/10.mp3
-    duration: 119
-  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.2 In D Minor
-    src: /music/21-ungarische-t-nze/11.mp3
-    duration: 159
-  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.20 In E Minor
-    src: /music/21-ungarische-t-nze/12.mp3
-    duration: 146
-  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.3 In F
-    src: /music/21-ungarische-t-nze/13.mp3
-    duration: 139
-  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.4 In F Sharp Minor
-    src: /music/21-ungarische-t-nze/14.mp3
-    duration: 249
-  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.5 in G Minor, WoO 1 No.5 - Orchestrated by Martin Schmeling ( -1943) - Hungarian Dance No.5 In G Minor, WoO 1
-    src: /music/21-ungarische-t-nze/15.mp3
-    duration: 139
-  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.6 In D Flat
-    src: /music/21-ungarische-t-nze/16.mp3
-    duration: 186
-  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.7 In F Hungarian Dance No. 7 In A
-    src: /music/21-ungarische-t-nze/17.mp3
-    duration: 99
-  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.8 In A Minor
-    src: /music/21-ungarische-t-nze/18.mp3
-    duration: 170
-  - title: Wiener Philharmoniker, Claudio Abbado - Hungarian Dance No.9 In E Minor
-    src: /music/21-ungarische-t-nze/19.mp3
-    duration: 99
-- id: abbey-road-full
+- id: abbey-road
   title: Abbey Road
   artist: The Beatles
-  note: 整轨
+  note: ''
   year: 0
-  cover: /covers/abbey-road-full.jpg
+  cover: /covers/abbey-road.jpg
   tracks:
-  - title: Abbey Road（整轨）
-    src: /music/abbey-road-full/01.mp3
-    duration: 2850
-- id: help-full
+  - title: Come Together
+    src: /music/abbey-road/01.mp3
+    duration: 260
+  - title: Something
+    src: /music/abbey-road/02.mp3
+    duration: 182
+  - title: Maxwell's Silver Hammer
+    src: /music/abbey-road/03.mp3
+    duration: 208
+  - title: Oh! Darling
+    src: /music/abbey-road/04.mp3
+    duration: 207
+  - title: Octopus's Garden
+    src: /music/abbey-road/05.mp3
+    duration: 171
+  - title: I Want You (She's So Heavy) [2019 Mix]
+    src: /music/abbey-road/06.mp3
+    duration: 468
+  - title: Here Comes the Sun
+    src: /music/abbey-road/07.mp3
+    duration: 186
+  - title: Because
+    src: /music/abbey-road/08.mp3
+    duration: 166
+  - title: You Never Give Me Your Money
+    src: /music/abbey-road/09.mp3
+    duration: 243
+  - title: Sun King
+    src: /music/abbey-road/10.mp3
+    duration: 146
+  - title: Mean Mr. Mustard
+    src: /music/abbey-road/11.mp3
+    duration: 66
+  - title: Polythene Pam
+    src: /music/abbey-road/12.mp3
+    duration: 73
+  - title: She Came In Through the Bathroom Window
+    src: /music/abbey-road/13.mp3
+    duration: 119
+  - title: Golden Slumbers
+    src: /music/abbey-road/14.mp3
+    duration: 91
+  - title: Carry That Weight
+    src: /music/abbey-road/15.mp3
+    duration: 96
+  - title: The End
+    src: /music/abbey-road/16.mp3
+    duration: 142
+  - title: Her Majesty
+    src: /music/abbey-road/17.mp3
+    duration: 25
+- id: help
   title: Help!
   artist: The Beatles
-  note: 整轨
+  note: ''
   year: 0
-  cover: /covers/help-full.jpg
+  cover: /covers/help.jpg
   tracks:
-  - title: Help!（整轨）
-    src: /music/help-full/01.mp3
-    duration: 2030
-- id: magical-mystery-tour-full
+  - title: Help!
+    src: /music/help/01.mp3
+    duration: 126
+  - title: The Night Before
+    src: /music/help/02.mp3
+    duration: 141
+  - title: You've Got to Hide Your Love Away
+    src: /music/help/03.mp3
+    duration: 117
+  - title: I Need You
+    src: /music/help/04.mp3
+    duration: 135
+  - title: Another Girl
+    src: /music/help/05.mp3
+    duration: 114
+  - title: You're Going to Lose That Girl
+    src: /music/help/06.mp3
+    duration: 126
+  - title: Ticket to Ride
+    src: /music/help/07.mp3
+    duration: 172
+  - title: Act Naturally
+    src: /music/help/08.mp3
+    duration: 137
+  - title: It's Only Love
+    src: /music/help/09.mp3
+    duration: 106
+  - title: You Like Me Too Much
+    src: /music/help/10.mp3
+    duration: 143
+  - title: Tell Me What You See
+    src: /music/help/11.mp3
+    duration: 144
+  - title: I've Just Seen a Face
+    src: /music/help/12.mp3
+    duration: 114
+  - title: Yesterday
+    src: /music/help/13.mp3
+    duration: 114
+  - title: Dizzy Miss Lizzy
+    src: /music/help/14.mp3
+    duration: 159
+  - title: Help!
+    src: /music/help/15.mp3
+    duration: 183
+- id: magical-mystery-tour
   title: Magical Mystery Tour
   artist: The Beatles
-  note: 整轨
+  note: ''
   year: 0
-  cover: /covers/magical-mystery-tour-full.jpg
+  cover: /covers/magical-mystery-tour.jpg
   tracks:
-  - title: Magical Mystery Tour（整轨）
-    src: /music/magical-mystery-tour-full/01.mp3
-    duration: 2192
-- id: rubber-soul-full
+  - title: Magical Mystery Tour
+    src: /music/magical-mystery-tour/01.mp3
+    duration: 154
+  - title: The Fool On the Hill
+    src: /music/magical-mystery-tour/02.mp3
+    duration: 163
+  - title: Flying
+    src: /music/magical-mystery-tour/03.mp3
+    duration: 124
+  - title: Blue Jay Way
+    src: /music/magical-mystery-tour/04.mp3
+    duration: 214
+  - title: Your Mother Should Know
+    src: /music/magical-mystery-tour/05.mp3
+    duration: 135
+  - title: I Am the Walrus
+    src: /music/magical-mystery-tour/06.mp3
+    duration: 252
+  - title: Hello, Goodbye
+    src: /music/magical-mystery-tour/07.mp3
+    duration: 190
+  - title: Strawberry Fields Forever
+    src: /music/magical-mystery-tour/08.mp3
+    duration: 226
+  - title: Penny Lane
+    src: /music/magical-mystery-tour/09.mp3
+    duration: 165
+  - title: Baby, You're a Rich Man
+    src: /music/magical-mystery-tour/10.mp3
+    duration: 165
+  - title: All You Need Is Love
+    src: /music/magical-mystery-tour/11.mp3
+    duration: 208
+  - title: Magical Mystery Tour
+    src: /music/magical-mystery-tour/12.mp3
+    duration: 196
+- id: rubber-soul
   title: Rubber Soul
   artist: The Beatles
-  note: 整轨
+  note: ''
   year: 0
-  cover: /covers/rubber-soul-full.jpg
+  cover: /covers/rubber-soul.jpg
   tracks:
-  - title: Rubber Soul（整轨）
-    src: /music/rubber-soul-full/01.mp3
-    duration: 2133
+  - title: Drive My Car
+    src: /music/rubber-soul/01.mp3
+    duration: 136
+  - title: Norwegian Wood (This Bird Has Flown)
+    src: /music/rubber-soul/02.mp3
+    duration: 114
+  - title: You Won't See Me
+    src: /music/rubber-soul/03.mp3
+    duration: 183
+  - title: Nowhere Man
+    src: /music/rubber-soul/04.mp3
+    duration: 150
+  - title: Think For Yourself
+    src: /music/rubber-soul/05.mp3
+    duration: 127
+  - title: The Word
+    src: /music/rubber-soul/06.mp3
+    duration: 149
+  - title: Michelle
+    src: /music/rubber-soul/07.mp3
+    duration: 149
+  - title: What Goes On
+    src: /music/rubber-soul/08.mp3
+    duration: 154
+  - title: Girl
+    src: /music/rubber-soul/09.mp3
+    duration: 139
+  - title: I'm Looking Through You
+    src: /music/rubber-soul/10.mp3
+    duration: 134
+  - title: In My Life
+    src: /music/rubber-soul/11.mp3
+    duration: 134
+  - title: Wait
+    src: /music/rubber-soul/12.mp3
+    duration: 123
+  - title: If I Needed Someone
+    src: /music/rubber-soul/13.mp3
+    duration: 130
+  - title: Run For Your Life
+    src: /music/rubber-soul/14.mp3
+    duration: 127
+  - title: Rubber Soul
+    src: /music/rubber-soul/15.mp3
+    duration: 181
