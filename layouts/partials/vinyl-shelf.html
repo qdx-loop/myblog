@@ -1,33 +1,61 @@
-{{- /* 首页底部：悬浮唱片墙（点击进入 /music/?album=id） */ -}}
-{{- $albums := hugo.Data.albums -}}
-{{- with $albums }}
+{{- /* 首页：小型唱机 + 立着的唱片，可拖到唱机上播放 */ -}}
+{{- with hugo.Data.albums }}
+{{- $albums := slice -}}
+{{- range . -}}
+  {{- $a := . -}}
+  {{- $thumb := .cover -}}
+  {{- with resources.Get (printf "covers/%s" (path.Base .cover)) -}}
+    {{- $thumb = (.Resize "128x128 webp q82").RelPermalink -}}
+  {{- end -}}
+  {{- $albums = $albums | append (dict
+      "id" $a.id "title" $a.title "artist" $a.artist
+      "cover" $thumb "src" (index $a.tracks 0).src) -}}
+{{- end }}
 {{- $css := resources.Get "css/vinyl-shelf.css" | minify | fingerprint "sha256" }}
 <link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">
+
 <section class="shelf" aria-labelledby="shelf-title">
   <div class="shelf-head">
     <h2 id="shelf-title">音乐</h2>
     <span class="shelf-links">
       <a class="shelf-more" href="/music/beatles/">披头士百科 →</a>
-      <a class="shelf-more" href="/music/">全部专辑 →</a>
+      <a class="shelf-more" href="/music/">打开唱片架 →</a>
     </span>
   </div>
-  <div class="shelf-wood">
-    <ul class="shelf-list">
-      {{- range $i, $a := $albums }}
-      {{- $cover := $a.cover }}
-      {{- with resources.Get (printf "covers/%s" (path.Base $a.cover)) }}
-        {{- $cover = (.Resize "128x128 webp q82").RelPermalink }}
-      {{- end }}
-      <li class="shelf-item" style="--i: {{ $i }}">
-        <a class="disc" href="/music/?album={{ $a.id }}" aria-label="播放 {{ $a.title }}">
-          <span class="disc-grooves" aria-hidden="true"></span>
-          <img src="{{ $cover }}" alt="{{ $a.title }} 封面" loading="lazy" decoding="async" width="128" height="128">
-          <span class="disc-hole" aria-hidden="true"></span>
-        </a>
-        <span class="disc-title">{{ $a.title }}</span>
-      </li>
-      {{- end }}
-    </ul>
+
+  <div class="shelf-board" id="shelfBoard">
+    <div class="mini-deck" id="hDeck" aria-label="唱机">
+      <div class="mini-platter">
+        <div class="mini-record" id="hRecord" data-spin="0">
+          <div class="mini-grooves" aria-hidden="true"></div>
+          <img id="hLabel" alt="" src="">
+          <span class="mini-hole" aria-hidden="true"></span>
+        </div>
+      </div>
+      <div class="mini-arm" id="hArm" aria-hidden="true"><span class="mini-stylus"></span></div>
+      <p class="mini-hint" id="hHint">把唱片拖到这里</p>
+    </div>
+
+    <div class="stack-wrap">
+      <ul class="stack" id="hStack" aria-label="唱片">
+        {{- range $i, $a := $albums }}
+        <li class="stack-item" style="--i: {{ $i }}">
+          <button class="stack-disc" type="button" data-album="{{ $a.id }}" aria-label="播放 {{ $a.title }}">
+            <img src="{{ $a.cover }}" alt="{{ $a.title }} 封面" loading="lazy" decoding="async" width="128" height="128">
+            <span class="stack-name">{{ $a.title }}</span>
+          </button>
+        </li>
+        {{- end }}
+      </ul>
+      <p class="h-now" id="hNow">点一下唱片，或拖到唱机上播放</p>
+    </div>
+
+    <audio id="hAudio" preload="metadata"></audio>
+    <script type="application/json" id="hData">{{ $albums | jsonify | safeJS }}</script>
+    {{- with resources.Get "js/home-vinyl.js" }}
+    {{- $js := . | minify | fingerprint "sha256" }}
+    <script src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" defer></script>
+    {{- end }}
   </div>
 </section>
 {{- end }}

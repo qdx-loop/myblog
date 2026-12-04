@@ -1,68 +1,78 @@
 {{- define "main" }}
-{{ $css := resources.Get "css/vinyl.css" | minify | fingerprint "sha256" }}
+{{- $css := resources.Get "css/vinyl.css" | minify | fingerprint "sha256" }}
 <link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">
-{{- /* 封面走资源管道：换图后 URL 自带指纹，读者不会看到缓存里的旧封面 */ -}}
+
+{{- /* 封面：列表用 360px WebP，播放条用 160px */ -}}
 {{- $albums := slice -}}
 {{- range hugo.Data.albums -}}
   {{- $a := . -}}
   {{- $cover := .cover -}}
+  {{- $thumb := .cover -}}
   {{- with resources.Get (printf "covers/%s" (path.Base .cover)) -}}
     {{- $cover = (.Resize "360x360 webp q82").RelPermalink -}}
+    {{- $thumb = (.Resize "160x160 webp q80").RelPermalink -}}
   {{- end -}}
-  {{- $albums = $albums | append (merge . (dict "cover" $cover)) -}}
+  {{- $albums = $albums | append (merge . (dict "cover" $cover "thumb" $thumb)) -}}
 {{- end -}}
+
 <div class="vinyl" id="vinylApp">
   <header class="vinyl-head">
     <div class="vinyl-head-row">
       <h1>音乐</h1>
       <a class="vinyl-wiki-link" href="/music/beatles/">披头士百科（维基全文）→</a>
     </div>
-    <p class="vinyl-sub">把唱片拖到唱机上播放 · 点击转动的唱片查看曲目</p>
+    <p class="vinyl-sub">像翻唱片箱一样左右拖动 · 点一张开始播放 · 点播放条上的唱片看曲目</p>
   </header>
 
-  <div class="vinyl-stage">
-    <section class="crate" aria-label="唱片箱">
-      {{- range $i, $a := $albums }}
-      <button class="sleeve" type="button" data-album="{{ $a.id }}" aria-label="播放 {{ $a.title }}">
-        <span class="sleeve-art">
-          <img src="{{ $a.cover }}" alt="{{ $a.title }} 封面" loading="lazy" decoding="async" width="360" height="360">
-        </span>
-        <span class="sleeve-meta">
-          <b>{{ $a.title }}</b>
-          <small>{{ $a.artist }}{{ with $a.note }} · {{ . }}{{ end }}</small>
-        </span>
-      </button>
-      {{- end }}
-    </section>
+  <section class="bin" id="binWrap" aria-label="唱片架">
+    <div class="bin-wood">
+      <div class="bin-row" id="binRow" tabindex="0" aria-label="唱片架，可左右拖动">
+        {{- range $i, $a := $albums }}
+        <button class="bin-record" type="button" data-album="{{ $a.id }}" aria-label="播放 {{ $a.title }}">
+          <span class="bin-sleeve">
+            <img src="{{ $a.cover }}" alt="{{ $a.title }} 封面" loading="lazy" decoding="async" width="360" height="360">
+          </span>
+          <span class="bin-meta">
+            <b>{{ $a.title }}</b>
+            <small>{{ $a.artist }}{{ with $a.note }} · {{ . }}{{ end }}</small>
+          </span>
+        </button>
+        {{- end }}
+      </div>
+    </div>
+  </section>
 
-    <section class="deck" id="deck" aria-label="唱机">
-      <div class="platter" id="platter">
+  <div class="player" role="region" aria-label="播放器">
+    <div class="deck" id="deck" aria-label="唱机">
+      <div class="platter">
         <div class="record" id="record" data-spin="0">
           <div class="record-grooves" aria-hidden="true"></div>
           <img class="record-label" id="recordLabel" alt="" src="">
           <div class="record-hole" aria-hidden="true"></div>
         </div>
-        <div class="spindle" aria-hidden="true"></div>
       </div>
-      <div class="arm-base" aria-hidden="true"></div>
       <div class="tonearm" id="tonearm" aria-hidden="true"><span class="arm-head"></span></div>
-      <div class="deck-hint" id="deckHint">把唱片拖到这里</div>
+    </div>
 
-      <div class="transport">
-        <button class="tbtn" id="btnPrev" type="button" title="上一首" aria-label="上一首">⏮</button>
-        <button class="tbtn tbtn-main" id="btnPlay" type="button" title="播放/暂停" aria-label="播放或暂停">▶</button>
-        <button class="tbtn" id="btnNext" type="button" title="下一首" aria-label="下一首">⏭</button>
-        <span class="time" id="timeNow">0:00</span>
-        <input class="seek" id="seek" type="range" min="0" max="1000" value="0" aria-label="播放进度">
-        <span class="time" id="timeTotal">0:00</span>
-        <button class="tbtn tbtn-ghost" id="btnList" type="button" title="曲目列表" aria-label="曲目列表">☰</button>
-        <button class="tbtn tbtn-ghost" id="btnMute" type="button" title="静音" aria-label="静音">🔊</button>
-        <input class="vol" id="vol" type="range" min="0" max="100" value="80" aria-label="音量">
-      </div>
-    </section>
+    <div class="now">
+      <b id="nowTitle">未选择唱片</b>
+      <small id="nowArtist">从上面的唱片架挑一张</small>
+    </div>
+
+    <div class="transport">
+      <button class="tbtn" id="btnPrev" type="button" title="上一首" aria-label="上一首">⏮</button>
+      <button class="tbtn tbtn-main" id="btnPlay" type="button" title="播放/暂停" aria-label="播放或暂停">▶</button>
+      <button class="tbtn" id="btnNext" type="button" title="下一首" aria-label="下一首">⏭</button>
+      <span class="time" id="timeNow">0:00</span>
+      <input class="seek" id="seek" type="range" min="0" max="1000" value="0" aria-label="播放进度">
+      <span class="time" id="timeTotal">0:00</span>
+      <button class="tbtn tbtn-ghost" id="btnList" type="button" title="曲目列表" aria-label="曲目列表">☰</button>
+      <button class="tbtn tbtn-ghost" id="btnMute" type="button" title="静音" aria-label="静音">🔊</button>
+      <input class="vol" id="vol" type="range" min="0" max="100" value="80" aria-label="音量">
+    </div>
   </div>
 
-  <aside class="playlist" id="playlist" hidden aria-label="曲目列表">
+  <aside class="playlist" id="playlist" aria-label="曲目列表">
     <div class="playlist-head">
       <img id="plCover" alt="" src="">
       <div class="pl-meta">
@@ -79,6 +89,6 @@
 </div>
 
 <script type="application/json" id="vinylData">{{ $albums | jsonify | safeJS }}</script>
-{{ $js := resources.Get "js/vinyl.js" | minify | fingerprint "sha256" }}
+{{- $js := resources.Get "js/vinyl.js" | minify | fingerprint "sha256" }}
 <script src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" defer></script>
 {{- end }}

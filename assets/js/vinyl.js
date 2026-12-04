@@ -1,6 +1,6 @@
 /* ==========================================================
-   黑胶唱机交互：拖唱片播放、点击唱片看曲目、切歌
-   无依赖，原生 JS（Pointer Events + HTMLAudioElement）
+   音乐页：唱片架（点击播放 / 拖动翻唱片）+ 底部播放器
+   无依赖，原生 JS
    ========================================================== */
 (function () {
   "use strict";
@@ -16,7 +16,6 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var audio = $("audio");
-  var deck = $("deck");
   var record = $("record");
   var recordLabel = $("recordLabel");
   var tonearm = $("tonearm");
@@ -25,6 +24,8 @@
   var plTitle = $("plTitle");
   var plArtist = $("plArtist");
   var plCover = $("plCover");
+  var nowTitle = $("nowTitle");
+  var nowArtist = $("nowArtist");
   var seek = $("seek");
   var vol = $("vol");
   var btnPlay = $("btnPlay");
@@ -35,37 +36,48 @@
   var btnMute = $("btnMute");
   var timeNow = $("timeNow");
   var timeTotal = $("timeTotal");
+  var binRow = $("binRow");
 
   var state = { albumId: null, index: 0, playing: false, seeking: false, muted: false };
 
-  /* ---------- 工具 ---------- */
   function fmt(sec) {
     if (!isFinite(sec) || sec < 0) sec = 0;
     var m = Math.floor(sec / 60), s = Math.floor(sec % 60);
     return m + ":" + (s < 10 ? "0" : "") + s;
   }
-  function key() { return "vinyl:last"; }
+  function storeKey() { return "vinyl:last"; }
   function save() {
     try {
-      localStorage.setItem(key(), JSON.stringify({ albumId: state.albumId, index: state.index, volume: vol.value }));
+      localStorage.setItem(storeKey(), JSON.stringify({
+        albumId: state.albumId, index: state.index, volume: vol.value
+      }));
     } catch (e) {}
   }
   function restore() {
     try {
-      var raw = localStorage.getItem(key());
-      if (!raw) return null;
-      var d = JSON.parse(raw);
+      var d = JSON.parse(localStorage.getItem(storeKey()) || "null");
       if (d && byId[d.albumId]) return d;
     } catch (e) {}
     return null;
   }
 
   /* ---------- 渲染 ---------- */
-  function markPlayingSleeve() {
-    var sleeves = document.querySelectorAll(".sleeve");
-    for (var i = 0; i < sleeves.length; i++) {
-      sleeves[i].classList.toggle("is-playing", sleeves[i].getAttribute("data-album") === state.albumId);
+  function markPlaying() {
+    document.querySelectorAll(".bin-record").forEach(function (el) {
+      el.classList.toggle("is-playing", el.getAttribute("data-album") === state.albumId);
+    });
+  }
+
+  function renderNow() {
+    var album = byId[state.albumId];
+    if (!album) {
+      nowTitle.textContent = "未选择唱片";
+      nowArtist.textContent = "从上面的唱片架挑一张";
+      return;
     }
+    var t = album.tracks[state.index];
+    nowTitle.textContent = t ? t.title : album.title;
+    nowArtist.textContent = album.artist + (album.note ? " · " + album.note : "");
   }
 
   function renderPlaylist() {
@@ -74,7 +86,7 @@
     if (!album) return;
     plTitle.textContent = album.title;
     plArtist.textContent = album.artist + (album.note ? " · " + album.note : "");
-    plCover.src = album.cover;
+    plCover.src = album.thumb || album.cover;
     plCover.alt = album.title + " 封面";
     album.tracks.forEach(function (t, i) {
       var li = document.createElement("li");
@@ -97,7 +109,6 @@
   function openList(open) {
     var on = open === undefined ? !playlist.classList.contains("is-open") : open;
     playlist.classList.toggle("is-open", on);
-    playlist.hidden = false; // 用 class 控制显隐，保留过渡
     if (on) renderPlaylist();
   }
 
@@ -108,11 +119,11 @@
     var t = album.tracks[state.index];
     if (!t) return;
     audio.src = t.src;
-    recordLabel.src = album.cover;
+    recordLabel.src = album.thumb || album.cover;
     recordLabel.alt = album.title + " 封面";
     record.setAttribute("data-spin", "1");
-    deck.classList.add("has-record");
     timeTotal.textContent = fmt(t.duration);
+    renderNow();
     renderPlaylist();
     save();
     if (autoplay) play();
@@ -129,13 +140,14 @@
     tonearm.classList.toggle("is-playing", on);
     btnPlay.textContent = on ? "⏸" : "▶";
     btnPlay.setAttribute("aria-label", on ? "暂停" : "播放");
+    document.title = on ? "▶ " + (nowTitle.textContent || "音乐") + " · LS - Blog" : "音乐 | LS - Blog";
   }
 
   function playAlbum(albumId, startIndex) {
     if (!byId[albumId]) return;
     state.albumId = albumId;
     state.index = startIndex || 0;
-    markPlayingSleeve();
+    markPlaying();
     loadTrack(true);
   }
 
@@ -153,91 +165,47 @@
     playTrack((state.index + delta + n) % n, true);
   }
 
-  /* ---------- 拖拽 ---------- */
-  var drag = null;
-
-  function pointIn(el, x, y) {
-    var r = el.getBoundingClientRect();
-    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
-  }
-
-  function startDrag(sleeve, ev) {
-    var img = sleeve.querySelector("img");
-    var ghost = document.createElement("div");
-    ghost.className = "sleeve-ghost";
-    ghost.innerHTML = '<img src="' + img.src + '" alt="">';
-    ghost.style.left = ev.clientX + "px";
-    ghost.style.top = ev.clientY + "px";
-    document.body.appendChild(ghost);
-    drag = { id: sleeve.getAttribute("data-album"), ghost: ghost, moved: false };
-    sleeve.style.opacity = ".55";
-  }
-
-  function moveDrag(x, y) {
-    if (!drag) return;
-    drag.ghost.style.left = x + "px";
-    drag.ghost.style.top = y + "px";
-    var over = pointIn(deck, x, y);
-    deck.classList.toggle("is-drop-target", over);
-    drag.moved = true;
-  }
-
-  function endDrag(x, y) {
-    if (!drag) return;
-    var over = pointIn(deck, x, y);
-    drag.ghost.remove();
-    deck.classList.remove("is-drop-target");
-    var sleeve = document.querySelector('.sleeve[data-album="' + drag.id + '"]');
-    if (sleeve) sleeve.style.opacity = "";
-    var id = drag.id;
-    drag = null;
-    if (over) playAlbum(id, 0);
-  }
-
-  document.querySelectorAll(".sleeve").forEach(function (sleeve) {
-    sleeve.addEventListener("pointerdown", function (ev) {
-      if (ev.button !== undefined && ev.button !== 0) return;
-      // 触摸：按下后移动才进入拖拽，避免和滚动冲突
-      var armed = true;
-      var startX = ev.clientX, startY = ev.clientY;
-      var isTouch = ev.pointerType === "touch";
-
-      function onMove(e) {
-        if (!armed) return;
-        var dist = Math.hypot(e.clientX - startX, e.clientY - startY);
-        if (!drag && dist < (isTouch ? 12 : 6)) return;
-        if (!drag) {
-          if (isTouch) sleeve.style.touchAction = "none";
-          startDrag(sleeve, e);
-        }
-        moveDrag(e.clientX, e.clientY);
-        e.preventDefault();
-      }
-      function onUp(e) {
-        armed = false;
-        document.removeEventListener("pointermove", onMove);
-        document.removeEventListener("pointerup", onUp);
-        document.removeEventListener("pointercancel", onUp);
-        sleeve.style.touchAction = "";
-        if (drag) {
-          endDrag(e.clientX, e.clientY);
-        } else {
-          // 没拖动 = 点按：直接播放（移动端主要路径）
-          playAlbum(sleeve.getAttribute("data-album"), 0);
-        }
-      }
-      document.addEventListener("pointermove", onMove, { passive: false });
-      document.addEventListener("pointerup", onUp);
-      document.addEventListener("pointercancel", onUp);
+  /* ---------- 唱片架：点击播放 + 拖动翻页 ---------- */
+  document.querySelectorAll(".bin-record").forEach(function (el) {
+    el.addEventListener("click", function () {
+      if (binRow.dataset.dragged === "1") { binRow.dataset.dragged = ""; return; }
+      playAlbum(el.getAttribute("data-album"), 0);
     });
-
-    sleeve.addEventListener("keydown", function (e) {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        playAlbum(sleeve.getAttribute("data-album"), 0);
-      }
+    el.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); playAlbum(el.getAttribute("data-album"), 0); }
     });
   });
+
+  if (binRow) {
+    var drag = null;
+    binRow.addEventListener("pointerdown", function (e) {
+      if (e.button !== undefined && e.button !== 0) return;
+      drag = { x: e.clientX, left: binRow.scrollLeft, moved: false };
+      binRow.dataset.dragged = "";
+    });
+    binRow.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      var dx = e.clientX - drag.x;
+      if (Math.abs(dx) > 6) {
+        drag.moved = true;
+        binRow.classList.add("is-dragging");
+        binRow.scrollLeft = drag.left - dx;
+      }
+    });
+    function endDrag() {
+      if (!drag) return;
+      if (drag.moved) binRow.dataset.dragged = "1";   // 拖动后吞掉这次 click
+      drag = null;
+      binRow.classList.remove("is-dragging");
+    }
+    binRow.addEventListener("pointerup", endDrag);
+    binRow.addEventListener("pointercancel", endDrag);
+    binRow.addEventListener("pointerleave", function () { if (drag) endDrag(); });
+    binRow.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowRight") { binRow.scrollBy({ left: 220, behavior: "smooth" }); e.preventDefault(); }
+      if (e.key === "ArrowLeft") { binRow.scrollBy({ left: -220, behavior: "smooth" }); e.preventDefault(); }
+    });
+  }
 
   /* ---------- 控件 ---------- */
   btnPlay.addEventListener("click", function () {
@@ -252,9 +220,7 @@
   btnNext.addEventListener("click", function () { step(1); });
   btnList.addEventListener("click", function () { openList(); });
   btnCloseList.addEventListener("click", function () { openList(false); });
-  recordLabel.addEventListener("click", function () {
-    if (state.albumId) openList();
-  });
+  recordLabel.addEventListener("click", function () { if (state.albumId) openList(); });
   btnMute.addEventListener("click", function () {
     state.muted = !state.muted;
     audio.muted = state.muted;
@@ -269,9 +235,7 @@
     seek.value = String(Math.round((audio.currentTime / audio.duration) * 1000));
     timeNow.textContent = fmt(audio.currentTime);
   });
-  audio.addEventListener("loadedmetadata", function () {
-    timeTotal.textContent = fmt(audio.duration);
-  });
+  audio.addEventListener("loadedmetadata", function () { timeTotal.textContent = fmt(audio.duration); });
   seek.addEventListener("input", function () {
     state.seeking = true;
     if (audio.duration) timeNow.textContent = fmt((Number(seek.value) / 1000) * audio.duration);
@@ -287,32 +251,23 @@
   document.addEventListener("keydown", function (e) {
     if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
     if (e.key === " " && state.albumId) { e.preventDefault(); if (audio.paused) play(); else audio.pause(); }
-    if (e.key === "ArrowRight" && e.altKey) step(1);
-    if (e.key === "ArrowLeft" && e.altKey) step(-1);
     if (e.key === "Escape") openList(false);
   });
 
   /* ---------- 启动 ---------- */
-  // 首页唱片墙跳到 ?album=<id> 时，直接装载该专辑（不自动播放）
   var wanted = null;
   try { wanted = new URLSearchParams(location.search).get("album"); } catch (e) {}
-  if (wanted && byId[wanted]) {
-    state.albumId = wanted;
-    state.index = 0;
-    markPlayingSleeve();
-    loadTrack(false);
-    return;
-  }
-  var last = restore();
-  if (last) {
-    state.albumId = last.albumId;
-    state.index = last.index || 0;
-    if (last.volume) { vol.value = last.volume; audio.volume = Number(last.volume) / 100; }
-    markPlayingSleeve();
-    loadTrack(false); // 不自动播放（浏览器策略）
+  var start = (wanted && byId[wanted]) ? { albumId: wanted, index: 0 } : restore();
+  if (start) {
+    state.albumId = start.albumId;
+    state.index = start.index || 0;
+    if (start.volume) { vol.value = start.volume; audio.volume = Number(start.volume) / 100; }
+    markPlaying();
+    loadTrack(false);       // 不自动播放（浏览器策略）
+    var el = document.querySelector('.bin-record[data-album="' + state.albumId + '"]');
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest", inline: "center" });
   } else {
     var first = ALBUMS[0];
-    if (first) { recordLabel.src = first.cover; recordLabel.alt = first.title + " 封面"; }
+    if (first) { recordLabel.src = first.thumb || first.cover; recordLabel.alt = first.title + " 封面"; }
   }
-  playlist.hidden = false;
 })();

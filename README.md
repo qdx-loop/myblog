@@ -17,8 +17,10 @@ Cloudflare Pages 构建：命令 `hugo`，输出目录 `public`。
 content/posts/            文章（YAML front matter）
 content/music.md          音乐页入口（layout: music）
 layouts/_default/music.html   音乐页模板
-assets/js/vinyl.js        黑胶唱机交互（原生 JS）
-assets/css/vinyl.css      黑胶唱机样式
+assets/js/vinyl.js        音乐页：唱片架 + 播放器（原生 JS）
+assets/css/vinyl.css      音乐页：唱片架 + 播放器样式
+assets/js/home-vinyl.js   首页：小唱机拖放播放
+assets/css/vinyl-shelf.css 首页：小唱机与竖排唱片样式
 data/albums.yaml          专辑与曲目数据（脚本生成）
 data/notice.toml          全站通告开关
 static/music/<id>/NN.mp3  音频
@@ -37,11 +39,11 @@ bash console/run.sh     # 控制台 http://127.0.0.1:8787
 
 ## 音乐页（/music/）
 
-黑胶唱机：把左侧唱片拖到唱机上播放；点击转动的唱片查看/切换该专辑曲目；移动端点按封面即播放。
+音乐页做成唱片店货架：专辑封面一张张立着（略微倾斜、边缘互相压住），左右可拖动翻看；点一张即开始播放，底部播放条显示旋转的小唱片与唱臂，点 ☰ 看曲目列表。首页底部是小唱机 + 竖排唱片：把唱片拖到唱机上，或直接点按，都会开始播放。
 
 - 数据：`data/albums.yaml`（7 张披头士专辑 / 116 首），由 `tools/build_music.py` 生成
 - 整轨专辑会按 iTunes 曲目表自动切分成单曲（`MUSIC_SPLIT=0` 可关闭）
-- 首页底部有「唱片墙」，点任意唱片跳到 `/music/?album=<id>` 并装载该专辑
+- 首页底部有「小唱机 + 竖排唱片」，拖到唱机或点按即在本页播放；点「打开唱片架 →」进 `/music/`
 - 音频：`static/music/<专辑 id>/NN.mp3`（默认 64 kbps，单文件需 < 25 MB —— Cloudflare Pages 上限）
 - 封面：优先从音频内嵌图提取；没有则从 Deezer / iTunes 公共接口下载（1000/600px）；都失败才生成本地风格封面
 
