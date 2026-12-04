@@ -516,6 +516,26 @@ def _post_files() -> list[Path]:
     return sorted(posts_dir.rglob("*.md"))
 
 
+def _date_ts(raw) -> float:
+    """front matter 的 date → 时间戳；解析不了返回 0（排到最后）。"""
+    s = str(raw or "").strip()
+    if not s:
+        return 0.0
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    try:
+        return datetime.fromisoformat(s).timestamp()
+    except ValueError:
+        pass
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})", s)
+    if m:
+        try:
+            return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).timestamp()
+        except ValueError:
+            pass
+    return 0.0
+
+
 def _wordcount(body: str) -> int:
     # 中日韩按字计，英文按词计
     cjk = len(re.findall(r"[\u4e00-\u9fff]", body))
@@ -541,6 +561,7 @@ def api_posts():
                 "path": rel,
                 "title": title,
                 "date": str(date),
+                "date_ts": _date_ts(date),
                 "draft": bool(meta.get("draft", False)),
                 "tags": meta.get("tags") or [],
                 "categories": meta.get("categories") or [],
@@ -551,6 +572,7 @@ def api_posts():
                 "mtime": int(st.st_mtime),
             }
         )
+    out.sort(key=lambda i: (i["date_ts"], i["mtime"]), reverse=True)
     return jsonify(out)
 
 
@@ -619,17 +641,6 @@ def api_post_new():
     posts_dir = ROOT / "content" / "posts"
     posts_dir.mkdir(parents=True, exist_ok=True)
 
-    # 现有最大 weight + 1（最小 1）
-    max_w = 0
-    for p in _post_files():
-        try:
-            meta, _, has = fm.parse(p.read_text(encoding="utf-8"))
-            if has and isinstance(meta.get("weight"), int):
-                max_w = max(max_w, meta["weight"])
-        except Exception:
-            pass
-    weight = max(max_w + 1, 1)
-
     # 冲突追加 -2, -3 ...
     target = posts_dir / f"{slug}.md"
     n = 2
@@ -637,7 +648,7 @@ def api_post_new():
         target = posts_dir / f"{slug}-{n}.md"
         n += 1
 
-    meta = fm.new_meta(title, weight, tags, categories, description, draft)
+    meta = fm.new_meta(title, tags, categories, description, draft)
     atomic_write(target, fm.emit(meta, "").encode("utf-8"))
     return jsonify({"ok": True, "path": rel_of(target)})
 

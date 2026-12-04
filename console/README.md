@@ -146,7 +146,7 @@ GET  /api/search?q=&limit=50             全文搜索
 GET  /api/posts                          文章列表
 GET  /api/post?path=                     读文章（meta/body/etag）
 PUT  /api/post      {path,meta,body,etag}保存文章
-POST /api/post/new  {title,tags,...}     新建文章（自动 slug + weight）
+POST /api/post/new  {title,tags,...}     新建文章（自动 slug；不写 weight，站点按日期倒序）
 GET  /api/meta                           tags/categories/weights 补全
 POST /api/upload    (multipart file,dir) 上传图片，返回 markdown 语法
 GET  /api/notice                         全站通告当前值（含 etag）

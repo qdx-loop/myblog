@@ -118,7 +118,6 @@ def emit(meta: dict, body: str) -> str:
 
 def new_meta(
     title: str,
-    weight: int,
     tags: list[str],
     categories: list[str],
     description: str,
@@ -129,7 +128,6 @@ def new_meta(
         "title": title,
         "date": datetime.now().astimezone().isoformat(timespec="seconds"),
         "draft": bool(draft),
-        "weight": int(weight),
         "author": DEFAULT_AUTHOR,
         "tags": [t for t in (tags or []) if t],
         "categories": [c for c in (categories or []) if c],

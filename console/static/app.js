@@ -968,7 +968,10 @@ function filteredPosts() {
       .toLowerCase();
     return hay.includes(q);
   });
-  list.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  // 最新在最上面：先比解析后的时间戳，再比原始字符串，最后比文件时间
+  list.sort((a, b) => (Number(b.date_ts) || 0) - (Number(a.date_ts) || 0)
+    || String(b.date || "").localeCompare(String(a.date || ""))
+    || (Number(b.mtime) || 0) - (Number(a.mtime) || 0));
   return list;
 }
 
