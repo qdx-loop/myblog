@@ -49,7 +49,7 @@ body:has(.vinyl) .main { max-width: 1200px; }
   align-items: flex-end;
   gap: 0;
   padding: 0 1.1rem .9rem;
-  min-height: 340px;
+  min-height: 380px;
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: x proximity;
@@ -65,8 +65,8 @@ body:has(.vinyl) .main { max-width: 1200px; }
   all: unset;
   position: relative;
   flex: 0 0 auto;
-  width: 232px;
-  margin-right: -92px;              /* 叠压，像插在唱片箱里 */
+  width: 250px;
+  margin-right: -74px;              /* 叠压，像插在唱片箱里 */
   scroll-snap-align: center;
   transform-origin: 50% 100%;
   transition: transform .22s ease, margin .22s ease, z-index 0s;
@@ -76,7 +76,7 @@ body:has(.vinyl) .main { max-width: 1200px; }
 .bin-record:last-child { margin-right: 0; }
 .bin-record:nth-child(even) { transform: rotate(1.2deg); }
 .bin-record:nth-child(odd) { transform: rotate(-1.2deg); }
-.bin-record:hover, .bin-record:focus-visible { z-index: 6; transform: translateY(-16px) rotate(0deg); margin-right: -20px; }
+.bin-record:hover, .bin-record:focus-visible { z-index: 6; transform: translateY(-18px) rotate(0deg); }
 .bin-record:focus-visible { outline: none; }
 .bin-record:focus-visible .bin-sleeve { box-shadow: 0 0 0 2px var(--v-accent), 0 14px 24px -16px #000; }
 
@@ -88,15 +88,6 @@ body:has(.vinyl) .main { max-width: 1200px; }
   background: #111;
   box-shadow: -4px 0 10px -6px rgba(0, 0, 0, .9), 0 12px 20px -14px #000, inset 0 0 0 1px rgba(255, 255, 255, .08);
   position: relative;
-}
-.bin-sleeve::after {
-  /* 唱片从封套上方露出一点 */
-  content: "";
-  position: absolute; top: -6px; right: 10px;
-  width: 62%; aspect-ratio: 1; border-radius: 50%;
-  background: radial-gradient(circle at 50% 50%, #1a1a1a 0 34%, #0b0b0b 70%);
-  z-index: -1;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, .6);
 }
 .bin-sleeve img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .bin-record.is-playing .bin-sleeve { box-shadow: 0 0 0 2px var(--v-accent), 0 12px 22px -14px #000; }
@@ -114,8 +105,8 @@ body:has(.vinyl) .main { max-width: 1200px; }
 .bin-record:hover .bin-meta,
 .bin-record:focus-visible .bin-meta,
 .bin-record.is-playing .bin-meta { opacity: 1; transform: none; }
-.bin-meta b { display: block; font-size: .8rem; color: #f2f2f2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bin-meta small { display: block; font-size: .7rem; color: rgba(255, 255, 255, .62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bin-meta b { display: block; font-size: .8rem; text-shadow: 0 1px 3px rgba(0, 0, 0, .75); color: #f2f2f2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bin-meta small { display: block; font-size: .7rem; text-shadow: 0 1px 3px rgba(0, 0, 0, .75); color: rgba(255, 255, 255, .62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- 播放器（吸底） ---------- */
 .player {
