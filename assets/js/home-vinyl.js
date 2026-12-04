@@ -21,6 +21,11 @@
   var audio = document.getElementById("hAudio");
   if (!deck || !audio) return;
 
+  /* 原生图片拖拽会触发 pointercancel，掐断它 */
+  document.addEventListener("dragstart", function (e) {
+    if (e.target && e.target.closest && e.target.closest(".shelf-board")) e.preventDefault();
+  });
+
   var current = null;
 
   function inDeck(x, y) {

@@ -15,6 +15,9 @@
   ALBUMS.forEach(function (a) { byId[a.id] = a; });
 
   var $ = function (id) { return document.getElementById(id); };
+  document.addEventListener("dragstart", function (e) {
+    if (e.target && e.target.closest && e.target.closest(".bin-row")) e.preventDefault();
+  });
   var audio = $("audio");
   var record = $("record");
   var recordLabel = $("recordLabel");
@@ -138,7 +141,7 @@
     state.playing = on;
     record.classList.toggle("is-spinning", on);
     tonearm.classList.toggle("is-playing", on);
-    btnPlay.textContent = on ? "⏸" : "▶";
+    btnPlay.dataset.state = on ? "playing" : "paused";
     btnPlay.setAttribute("aria-label", on ? "暂停" : "播放");
     document.title = on ? "▶ " + (nowTitle.textContent || "音乐") + " · LS - Blog" : "音乐 | LS - Blog";
   }
@@ -224,7 +227,7 @@
   btnMute.addEventListener("click", function () {
     state.muted = !state.muted;
     audio.muted = state.muted;
-    btnMute.textContent = state.muted ? "🔇" : "🔊";
+    btnMute.dataset.muted = state.muted ? "1" : "0";
   });
 
   audio.addEventListener("play", function () { setPlaying(true); });

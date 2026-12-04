@@ -30,7 +30,7 @@
         {{- range $i, $a := $albums }}
         <button class="bin-record" type="button" data-album="{{ $a.id }}" aria-label="播放 {{ $a.title }}">
           <span class="bin-sleeve">
-            <img src="{{ $a.cover }}" alt="{{ $a.title }} 封面" loading="lazy" decoding="async" width="360" height="360">
+            <img src="{{ $a.cover }}" alt="{{ $a.title }} 封面" loading="lazy" decoding="async" width="360" height="360" draggable="false">
           </span>
           <span class="bin-meta">
             <b>{{ $a.title }}</b>
@@ -60,14 +60,26 @@
     </div>
 
     <div class="transport">
-      <button class="tbtn" id="btnPrev" type="button" title="上一首" aria-label="上一首">⏮</button>
-      <button class="tbtn tbtn-main" id="btnPlay" type="button" title="播放/暂停" aria-label="播放或暂停">▶</button>
-      <button class="tbtn" id="btnNext" type="button" title="下一首" aria-label="下一首">⏭</button>
+      <button class="tbtn" id="btnPrev" type="button" title="上一首" aria-label="上一首">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h2.2v14H7zM20 5v14l-9.6-7z"/></svg>
+      </button>
+      <button class="tbtn tbtn-main" id="btnPlay" type="button" title="播放/暂停" aria-label="播放或暂停" data-state="paused">
+        <svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg>
+        <svg class="ico-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/></svg>
+      </button>
+      <button class="tbtn" id="btnNext" type="button" title="下一首" aria-label="下一首">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.8 5H17v14h-2.2zM4 5v14l9.6-7z"/></svg>
+      </button>
       <span class="time" id="timeNow">0:00</span>
       <input class="seek" id="seek" type="range" min="0" max="1000" value="0" aria-label="播放进度">
       <span class="time" id="timeTotal">0:00</span>
-      <button class="tbtn tbtn-ghost" id="btnList" type="button" title="曲目列表" aria-label="曲目列表">☰</button>
-      <button class="tbtn tbtn-ghost" id="btnMute" type="button" title="静音" aria-label="静音">🔊</button>
+      <button class="tbtn tbtn-ghost" id="btnList" type="button" title="曲目列表" aria-label="曲目列表">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg>
+      </button>
+      <button class="tbtn tbtn-ghost" id="btnMute" type="button" title="静音" aria-label="静音" data-muted="0">
+        <svg class="ico-wave" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h3.4L12 5.2v13.6L7.4 15H4z"/><path d="M14.4 8.9a4.6 4.6 0 0 1 0 6.2l1.3 1.3a6.4 6.4 0 0 0 0-8.8z"/><path d="M16.9 6.4a8 8 0 0 1 0 11.2l1.3 1.3a9.8 9.8 0 0 0 0-13.8z"/></svg>
+        <svg class="ico-slash" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h3.4L12 5.2v13.6L7.4 15H4z"/><path d="M15 8.8 16.1 7.7 18.4 10l2.3-2.3 1.1 1.1L19.5 11l2.3 2.3-1.1 1.1-2.3-2.3-2.3 2.3-1.1-1.1L17.3 11z"/></svg>
+      </button>
       <input class="vol" id="vol" type="range" min="0" max="100" value="80" aria-label="音量">
     </div>
   </div>

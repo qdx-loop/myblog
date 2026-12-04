@@ -174,7 +174,7 @@ body:has(.vinyl) .main { max-width: 1200px; }
   all: unset; box-sizing: border-box;
   width: 34px; height: 34px; border-radius: 50%;
   display: grid; place-items: center;
-  background: #2a2a2a; color: var(--v-fg);
+  background: color-mix(in srgb, var(--v-fg) 14%, transparent); color: var(--v-fg);
   font-size: .95rem; cursor: pointer;
   transition: background .15s ease, transform .1s ease;
 }
@@ -183,8 +183,18 @@ body:has(.vinyl) .main { max-width: 1200px; }
 .tbtn:focus-visible { outline: 2px solid var(--v-accent); outline-offset: 2px; }
 .tbtn-main { background: var(--v-accent); color: #141414; }
 .tbtn-main:hover { background: #fbbf24; }
+.tbtn svg { width: 15px; height: 15px; fill: currentColor; display: block; }
+#btnPlay svg { width: 17px; height: 17px; }
+#btnPrev svg { margin-left: -1px; }
+#btnPlay .ico-pause { display: none; }
+#btnPlay[data-state="playing"] .ico-play { display: none; }
+#btnPlay[data-state="playing"] .ico-pause { display: block; }
+#btnMute .ico-slash { display: none; }
+#btnMute[data-muted="1"] .ico-wave { display: none; }
+#btnMute[data-muted="1"] .ico-slash { display: block; }
+.tbtn-main:hover { background: #fbbf24; }
 .tbtn-ghost { background: transparent; }
-.tbtn-ghost:hover { background: #2a2a2a; }
+.tbtn-ghost:hover, .tbtn:hover { background: color-mix(in srgb, var(--v-fg) 24%, transparent); }
 .time { font-variant-numeric: tabular-nums; font-size: .72rem; color: var(--v-dim); white-space: nowrap; }
 .seek, .vol { -webkit-appearance: none; appearance: none; height: 4px; border-radius: 4px; background: #3a3a3a; outline: none; cursor: pointer; }
 .seek::-webkit-slider-thumb, .vol::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: var(--v-accent); border: 0; }
