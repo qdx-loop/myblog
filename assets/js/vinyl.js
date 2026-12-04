@@ -197,9 +197,13 @@
     });
     function endDrag() {
       if (!drag) return;
-      if (drag.moved) binRow.dataset.dragged = "1";   // 拖动后吞掉这次 click
+      var moved = drag.moved;
       drag = null;
       binRow.classList.remove("is-dragging");
+      if (moved) {
+        binRow.dataset.dragged = "1";                 // 吞掉拖动结束时浏览器补发的这次 click
+        setTimeout(function () { binRow.dataset.dragged = ""; }, 0); // 只吞这一次
+      }
     }
     binRow.addEventListener("pointerup", endDrag);
     binRow.addEventListener("pointercancel", endDrag);
