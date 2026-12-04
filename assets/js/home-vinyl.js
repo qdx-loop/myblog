@@ -17,7 +17,6 @@
   var record = document.getElementById("hRecord");
   var label = document.getElementById("hLabel");
   var arm = document.getElementById("hArm");
-  var hint = document.getElementById("hHint");
   var now = document.getElementById("hNow");
   var audio = document.getElementById("hAudio");
   if (!deck || !audio) return;
@@ -36,7 +35,6 @@
     label.src = a.cover;
     label.alt = a.title + " 封面";
     record.setAttribute("data-spin", "1");
-    deck.classList.add("has-record");
     document.querySelectorAll(".stack-disc").forEach(function (el) {
       el.classList.toggle("is-playing", el.getAttribute("data-album") === a.id);
     });

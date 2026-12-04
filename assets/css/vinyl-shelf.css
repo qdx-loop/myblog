@@ -51,6 +51,10 @@
   z-index: 1;
 }
 .mini-deck.is-drop { border-color: #f59e0b; box-shadow: 0 0 0 2px rgba(245, 158, 11, .5), 0 16px 36px -24px #000; }
+.mini-deck.is-drop::before {
+  content: "松手开始播放"; position: absolute; left: 0; right: 0; bottom: 10px;
+  text-align: center; font-size: .72rem; color: #fbbf24; z-index: 3;
+}
 .mini-platter {
   width: 160px; height: 160px; border-radius: 50%;
   background: radial-gradient(circle at 50% 45%, #2c2c2c, #171717 70%);
@@ -82,20 +86,15 @@
   pointer-events: none;
 }
 .mini-arm {
-  position: absolute; top: 16px; right: 14px; width: 4px; height: 92px; border-radius: 4px;
+  position: absolute; top: 12px; right: 20px; width: 4px; height: 84px; border-radius: 4px;
   background: linear-gradient(#d8d8d8, #8a8a8a);
-  transform-origin: 50% 6px; transform: rotate(-34deg);
+  transform-origin: 50% 4px; transform: rotate(6deg);
   transition: transform .8s cubic-bezier(.3, .8, .2, 1);
-  pointer-events: none;
+  pointer-events: none; z-index: 3;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.25);
 }
-.mini-arm.is-playing { transform: rotate(14deg); }
+.mini-arm.is-playing { transform: rotate(34deg); }
 .mini-stylus { position: absolute; left: -3px; bottom: -8px; width: 9px; height: 12px; border-radius: 2px; background: #bfbfbf; }
-.mini-hint {
-  position: absolute; left: 0; right: 0; bottom: 8px; margin: 0;
-  text-align: center; font-size: .72rem; color: rgba(255, 255, 255, .5);
-  transition: opacity .2s ease;
-}
-.mini-deck.has-record .mini-hint { opacity: 0; }
 
 /* ---------- 立着的唱片（参考图的竖排） ---------- */
 .stack-wrap { position: relative; z-index: 1; min-width: 0; }
