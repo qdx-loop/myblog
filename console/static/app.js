@@ -286,12 +286,19 @@ function editorFocus(el) {
   else if (el) el.focus();
 }
 
-/** 正文变化：脏标记 + 字数 + 延迟渲染预览 */
-function onPostBodyEdited() {
+/** 正文或元信息变化：防丢草稿 + 自动保存 + 字数/预览 */
+function onPostMetaEdited() {
+  STATE.postSaveError = "";
   updatePostDirty();
+  scheduleDraft();
+  scheduleAutosave();
+}
+
+function onPostBodyEdited() {
   updateMdStatus();
   clearTimeout(STATE.mdPreviewTimer);
   STATE.mdPreviewTimer = setTimeout(renderPostPreview, 200);
+  onPostMetaEdited();
 }
 
 function updateMdStatus() {
@@ -1028,6 +1035,11 @@ function renderPostList() {
 }
 
 async function openPost(path) {
+  // 切到另一篇之前先把当前编辑保存掉，别把没保存的正文冲掉
+  if (STATE.currentPost && STATE.currentPost.path !== path && updatePostDirty()) {
+    await savePost(undefined, { silent: true, auto: true });
+    if (updatePostDirty()) return;
+  }
   const data = await api("GET", `/api/post?path=${encodeURIComponent(path)}`);
   STATE.currentPost = data;
   $("post-empty").hidden = true;
@@ -1048,29 +1060,163 @@ async function openPost(path) {
   editorSetText($("post-body"), data.body ?? "");
   updateMdStatus();
   STATE.postSnapshot = postSnapshot();
+  STATE.postSaveError = "";
+  // 上次没落盘的草稿（刷新 / 崩溃 / 后端断了）：和磁盘不一样就恢复进编辑器
+  const draft = readPostDraft(data.path);
+  if (draft && draft.snap && draft.snap !== STATE.postSnapshot && draft.form) {
+    applyPostForm(draft.form);
+    updateMdStatus();
+    renderPostPreview();
+    toast("info", `已恢复上次未保存的草稿（${fmtDraftTime(draft.ts)}），会自动保存`, 8000);
+  } else if (draft) {
+    clearPostDraft(data.path);
+  }
   updatePostDirty();
-  renderPostPreview();
   renderPostList();
 }
 
+function currentPostForm() {
+  return {
+    title: $("pm-title").value,
+    date: $("pm-date").value,
+    draft: $("pm-draft").checked,
+    weight: $("pm-weight").value,
+    author: $("pm-author").value,
+    tags: $("pm-tags").value,
+    categories: $("pm-categories").value,
+    description: $("pm-description").value,
+    body: editorText($("post-body")),
+  };
+}
+
+function formSnapshot(f) {
+  return [f.title, f.date, f.draft, f.weight, f.author, f.tags, f.categories, f.description, f.body].join("\u0001");
+}
+
 function postSnapshot() {
-  return [
-    $("pm-title").value,
-    $("pm-date").value,
-    $("pm-draft").checked,
-    $("pm-weight").value,
-    $("pm-author").value,
-    $("pm-tags").value,
-    $("pm-categories").value,
-    $("pm-description").value,
-    editorText($("post-body")),
-  ].join("\u0001");
+  return formSnapshot(currentPostForm());
+}
+
+function applyPostForm(f) {
+  $("pm-title").value = f.title ?? "";
+  $("pm-date").value = f.date ?? "";
+  $("pm-draft").checked = !!f.draft;
+  $("pm-weight").value = f.weight ?? "";
+  $("pm-author").value = f.author ?? "";
+  $("pm-tags").value = f.tags ?? "";
+  $("pm-categories").value = f.categories ?? "";
+  $("pm-description").value = f.description ?? "";
+  ensurePostEditor();
+  editorSetText($("post-body"), f.body ?? "");
+}
+
+/* ---- 本机草稿：不依赖后端，刷新/崩溃/断网也能找回正在写的正文 ---- */
+const DRAFT_PREFIX = "mbc.draft.v1:";
+let draftTimer = null;
+let autosaveTimer = null;
+let savingPost = false;
+let postSaveChain = Promise.resolve();
+
+function draftKey(path) {
+  return DRAFT_PREFIX + path;
+}
+
+function readPostDraft(path) {
+  try {
+    const raw = localStorage.getItem(draftKey(path));
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    return d && d.form && typeof d.form.body === "string" ? d : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+function clearPostDraft(path) {
+  try {
+    localStorage.removeItem(draftKey(path));
+  } catch (err) {}
+}
+
+function saveDraftNow() {
+  const post = STATE.currentPost;
+  if (!post) return;
+  const snap = postSnapshot();
+  if (snap === STATE.postSnapshot) {
+    clearPostDraft(post.path);
+    return;
+  }
+  try {
+    localStorage.setItem(
+      draftKey(post.path),
+      JSON.stringify({ ts: Date.now(), snap, form: currentPostForm() })
+    );
+  } catch (err) {}
+}
+
+function scheduleDraft() {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(saveDraftNow, 250);
+}
+
+function fmtDraftTime(ts) {
+  try {
+    return new Date(ts).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+  } catch (err) {
+    return "";
+  }
+}
+
+/* ---- 自动保存：改完 1.2 秒落盘，不靠点「保存」 ---- */
+function scheduleAutosave() {
+  clearTimeout(autosaveTimer);
+  autosaveTimer = null;
+  if (STATE.route !== "posts" || !STATE.currentPost) return;
+  if (!updatePostDirty()) return;
+  autosaveTimer = setTimeout(() => {
+    autosaveTimer = null;
+    runAutosave();
+  }, 1200);
+}
+
+async function runAutosave() {
+  if (STATE.route !== "posts" || !STATE.currentPost) return;
+  if (!updatePostDirty()) return;
+  if (!$("pm-title").value.trim()) return; // 标题清空时先不写盘，免得把 title 写没
+  if (savingPost) {
+    scheduleAutosave();
+    return;
+  }
+  savingPost = true;
+  updatePostDirty();
+  try {
+    await savePost(undefined, { silent: true, auto: true });
+  } finally {
+    savingPost = false;
+  }
+  if (STATE.currentPost && updatePostDirty()) scheduleAutosave();
 }
 
 function updatePostDirty() {
   const dirty = !!STATE.currentPost && postSnapshot() !== STATE.postSnapshot;
-  $("post-dirty").hidden = !dirty;
-  return dirty;
+  const el = $("post-dirty");
+  if (!el) return dirty;
+  if (!dirty) {
+    el.hidden = true;
+    el.dataset.state = "";
+    return false;
+  }
+  el.hidden = false;
+  const state = savingPost ? "saving" : STATE.postSaveError || "dirty";
+  el.dataset.state = state;
+  el.className = "badge " + (state === "conflict" || state === "error" ? "badge-danger" : "badge-warn");
+  el.textContent =
+    state === "saving" ? "保存中…"
+      : state === "conflict" ? "保存冲突"
+      : state === "error" ? "保存失败 · 下次编辑重试"
+      : autosaveTimer ? "未保存 · 即将自动保存"
+      : "未保存";
+  return true;
 }
 
 function collectPostMeta() {
@@ -1097,38 +1243,61 @@ function collectPostMeta() {
   return ordered;
 }
 
-async function savePost(etagOverride, opts = {}) {
+/** 所有保存排队执行，避免自动保存和手动保存交错写同一个文件 */
+function savePost(etagOverride, opts = {}) {
+  const run = () => savePostNow(etagOverride, opts);
+  postSaveChain = postSaveChain.then(run, run);
+  return postSaveChain;
+}
+
+async function savePostNow(etagOverride, opts = {}) {
   const post = STATE.currentPost;
   if (!post) {
-    toastInfo("请先选择或新建一篇文章");
+    if (!opts.auto) toastInfo("请先选择或新建一篇文章");
     return;
   }
   const bodyNow = editorText($("post-body"));
+  const sentSnapshot = postSnapshot();
   const etag = etagOverride || post.etag;
   let res;
   try {
     res = await api("PUT", "/api/post", {
       path: post.path,
       meta: collectPostMeta(),
-      body: editorText($("post-body")),
+      body: bodyNow,
       etag,
     });
   } catch (err) {
     if (err instanceof ApiError && err.isConflict) {
+      if (opts.auto) {
+        // 自动保存撞上冲突：不弹窗打断输入，标出来等用户点保存处理
+        STATE.postSaveError = "conflict";
+        updatePostDirty();
+        return;
+      }
       const overwrite = await confirmConflict(`路径：${post.path}`);
       if (overwrite && err.data && err.data.current_etag) {
-        await savePost(err.data.current_etag, opts);
+        await savePostNow(err.data.current_etag, opts);
       } else if (overwrite) {
         await reloadAndSavePost(post.path, opts);
+      } else {
+        STATE.postSaveError = "conflict";
+        updatePostDirty();
       }
       return;
     }
-    toastError(err instanceof ApiError ? err.message : `保存失败：${err.message}`);
+    STATE.postSaveError = "error";
+    updatePostDirty();
+    if (!opts.auto) toastError(err instanceof ApiError ? err.message : `保存失败：${err.message}`);
     return;
   }
   post.etag = res && res.etag ? res.etag : post.etag;
   if (res && res.mtime) post.mtime = res.mtime;
-  STATE.postSnapshot = postSnapshot();
+  // 只把「发出去的那份」当作基准；保存期间又打的字仍算未保存
+  STATE.postSnapshot = sentSnapshot;
+  STATE.postSaveError = "";
+  const draft = readPostDraft(post.path);
+  if (!draft || draft.snap === sentSnapshot) clearPostDraft(post.path);
   updatePostDirty();
   if (!opts.silent) {
     if (!bodyNow.trim()) toastInfo(`已保存 ${post.path}（正文为空，发布后文章页只有标题）`);
@@ -1154,7 +1323,7 @@ async function savePost(etagOverride, opts = {}) {
 async function reloadAndSavePost(path, opts = {}) {
   const fresh = await api("GET", `/api/post?path=${encodeURIComponent(path)}`);
   STATE.currentPost.etag = fresh.etag;
-  await savePost(fresh.etag, opts);
+  await savePostNow(fresh.etag, opts);
 }
 
 function renderPostPreview() {
@@ -1204,7 +1373,13 @@ async function deleteCurrentPost() {
   if (!res.ok) return;
   const out = await api("POST", "/api/file/delete", { path: post.path });
   toastOk(`已移入回收站：${(out && out.trashed) || post.path}`);
+  clearPostDraft(post.path);
+  clearTimeout(autosaveTimer);
+  autosaveTimer = null;
+  clearTimeout(draftTimer);
+  draftTimer = null;
   STATE.currentPost = null;
+  STATE.postSaveError = "";
   $("post-form").hidden = true;
   $("post-empty").hidden = false;
   $("post-path").textContent = "未选择文章";
@@ -2925,9 +3100,21 @@ function bindEvents() {
   const body = $("post-body");
   body.addEventListener("input", onPostBodyEdited);
   for (const id of ["pm-title", "pm-date", "pm-weight", "pm-author", "pm-tags", "pm-categories", "pm-description"]) {
-    $(id).addEventListener("input", updatePostDirty);
+    $(id).addEventListener("input", onPostMetaEdited);
   }
-  $("pm-draft").addEventListener("change", updatePostDirty);
+  $("pm-draft").addEventListener("change", onPostMetaEdited);
+
+  // 切走标签页/最小化/关页面：同步写一份本机草稿，能连上后端就顺手自动保存
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "hidden") return;
+    saveDraftNow();
+    if (STATE.route === "posts" && STATE.currentPost && updatePostDirty()) {
+      clearTimeout(autosaveTimer);
+      autosaveTimer = null;
+      runAutosave();
+    }
+  });
+  window.addEventListener("pagehide", saveDraftNow);
 
   /* Markdown 工具栏：作用于 CodeMirror 选区 */
   $("md-toolbar").addEventListener("click", (e) => {
