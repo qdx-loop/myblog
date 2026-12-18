@@ -752,11 +752,26 @@ const STATE = {
 let pendingAction = null;
 
 /** 切到某个路由，切换完成后执行 action（用于仪表盘的快捷按钮） */
-function go(route, action) {
+async function go(route, action) {
+  // 切换路由前先把正在编辑的内容存盘，避免「写了一半就点了别的页面」丢掉正文
+  if (!(await flushPendingEdits())) return;
   pendingAction = action || null;
   const hash = `#/${route}`;
   if (location.hash === hash) applyRoute();
   else location.hash = hash;
+}
+
+/** 保存当前未落盘的编辑；返回 false 表示没保存成功（冲突/出错），调用方应留在原页 */
+async function flushPendingEdits() {
+  if (STATE.route === "posts" && STATE.currentPost && updatePostDirty()) {
+    await savePost(undefined, { silent: true });
+    if (updatePostDirty()) return false;
+  }
+  if (STATE.route === "files" && STATE.currentFile && !STATE.currentFile.binary && updateFileDirty()) {
+    await saveFile(undefined, { silent: true });
+    if (updateFileDirty()) return false;
+  }
+  return true;
 }
 
 function currentRoute() {
@@ -765,8 +780,16 @@ function currentRoute() {
   return ROUTES.includes(name) ? name : "dashboard";
 }
 
+let lastRoute = null;
+
 async function applyRoute() {
   const route = currentRoute();
+  // 侧边栏是 <a href="#/...">，跳到别的页面前先把编辑中的内容落盘
+  if (lastRoute && lastRoute !== route && !(await flushPendingEdits())) {
+    location.hash = `#/${lastRoute}`;   // 没保存成功：退回原页面
+    return;
+  }
+  lastRoute = route;
   STATE.route = route;
   for (const name of ROUTES) {
     const view = $(`view-${name}`);
@@ -1074,12 +1097,13 @@ function collectPostMeta() {
   return ordered;
 }
 
-async function savePost(etagOverride) {
+async function savePost(etagOverride, opts = {}) {
   const post = STATE.currentPost;
   if (!post) {
     toastInfo("请先选择或新建一篇文章");
     return;
   }
+  const bodyNow = editorText($("post-body"));
   const etag = etagOverride || post.etag;
   let res;
   try {
@@ -1093,9 +1117,9 @@ async function savePost(etagOverride) {
     if (err instanceof ApiError && err.isConflict) {
       const overwrite = await confirmConflict(`路径：${post.path}`);
       if (overwrite && err.data && err.data.current_etag) {
-        await savePost(err.data.current_etag);
+        await savePost(err.data.current_etag, opts);
       } else if (overwrite) {
-        await reloadAndSavePost(post.path);
+        await reloadAndSavePost(post.path, opts);
       }
       return;
     }
@@ -1106,7 +1130,10 @@ async function savePost(etagOverride) {
   if (res && res.mtime) post.mtime = res.mtime;
   STATE.postSnapshot = postSnapshot();
   updatePostDirty();
-  toastOk(`已保存 ${post.path}`);
+  if (!opts.silent) {
+    if (!bodyNow.trim()) toastInfo(`已保存 ${post.path}（正文为空，发布后文章页只有标题）`);
+    else toastOk(`已保存 ${post.path}`);
+  }
   const idx = STATE.posts.findIndex((p) => p.path === post.path);
   const fresh = collectPostMeta();
   if (idx >= 0) {
@@ -1124,10 +1151,10 @@ async function savePost(etagOverride) {
 }
 
 /** 冲突后没有 current_etag 时的兜底：重读 etag 再保存一次 */
-async function reloadAndSavePost(path) {
+async function reloadAndSavePost(path, opts = {}) {
   const fresh = await api("GET", `/api/post?path=${encodeURIComponent(path)}`);
   STATE.currentPost.etag = fresh.etag;
-  await savePost(fresh.etag);
+  await savePost(fresh.etag, opts);
 }
 
 function renderPostPreview() {
@@ -2141,7 +2168,7 @@ function updateFileDirty() {
   return dirty;
 }
 
-async function saveFile(etagOverride) {
+async function saveFile(etagOverride, opts = {}) {
   const file = STATE.currentFile;
   if (!file) {
     toastInfo("请先选择一个文件");
@@ -2159,10 +2186,10 @@ async function saveFile(etagOverride) {
     if (err instanceof ApiError && err.isConflict) {
       const overwrite = await confirmConflict(`路径：${file.path}`);
       if (overwrite) {
-        if (err.data && err.data.current_etag) await saveFile(err.data.current_etag);
+        if (err.data && err.data.current_etag) await saveFile(err.data.current_etag, opts);
         else {
           const fresh = await api("GET", `/api/file?path=${encodeURIComponent(file.path)}`);
-          await saveFile(fresh.etag);
+          await saveFile(fresh.etag, opts);
         }
       }
       return;
@@ -2173,7 +2200,7 @@ async function saveFile(etagOverride) {
   file.etag = res && res.etag ? res.etag : file.etag;
   STATE.fileSnapshot = editorText($("file-content"));
   updateFileDirty();
-  toastOk(`已保存 ${file.path}`);
+  if (!opts.silent) toastOk(`已保存 ${file.path}`);
 }
 
 async function newFileDialog() {
@@ -2532,6 +2559,23 @@ async function startPublishJob(kind, mode) {
   if (STATE.job && STATE.job.running) {
     toastInfo("已有任务在运行，请先取消或等待结束");
     return;
+  }
+  // 发布前：未保存的编辑先落盘，别把旧文件推上去
+  if (!(await flushPendingEdits())) return;
+  // 正文为空的文章发出去只会显示标题，先提醒
+  if (kind === "publish") {
+    const posts = await api("GET", "/api/posts");
+    const empties = (Array.isArray(posts) ? posts : []).filter((p) => p && !p.draft && !Number(p.wordcount));
+    if (empties.length) {
+      const res = await confirmDialog(
+        "有文章没有正文",
+        "以下文章正文是空的，发布后文章页只显示标题：\n\n" +
+          empties.map((p) => "· " + (p.title || p.path)).join("\n") +
+          "\n\n确定继续发布吗？",
+        { okText: "仍然发布" }
+      );
+      if (!res.ok) return;
+    }
   }
   const pre = $("pub-log");
   clearNode(pre);

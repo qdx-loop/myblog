@@ -216,6 +216,8 @@ def start_job(kind: str, fn: Callable[[Job], tuple[str, int] | None]) -> Job:
 # ---------------------------------------------------------------------------
 app = Flask(__name__, static_folder=str(STATIC), static_url_path="/static")
 app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024
+# 本地控制台每次都取最新的 app.js / 样式，避免改了前端却跑在旧缓存上
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
 app.config["JSON_AS_ASCII"] = False
 # 不排序 JSON 键：/api/config 的 parsed 要保持 TOML 文件里的书写顺序，
 # 前端表单按此顺序渲染分组与字段。
