@@ -13,6 +13,16 @@
   {{- $bg = (.Resize "1400x1400 webp q70").RelPermalink -}}
   {{- $card = (.Resize "480x480 webp q85").RelPermalink -}}
 {{- end -}}
+{{- /* 歌词：直接读 static/lyrics/<album>.json，和音乐页同一份数据 */ -}}
+{{- $lyr := false -}}
+{{- $lyrPath := printf "static/lyrics/%s.json" $album.id -}}
+{{- if fileExists $lyrPath -}}
+  {{- $lyr = os.ReadFile $lyrPath | transform.Unmarshal -}}
+{{- end -}}
+{{- $trackLyr := false -}}
+{{- if $lyr -}}
+  {{- $trackLyr = index $lyr.tracks $idx -}}
+{{- end -}}
 {{- $css := resources.Get "css/status-hero.css" | minify | fingerprint "sha256" -}}
 <link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">
 
@@ -46,6 +56,30 @@
       <a class="status-link" href="/music/?album={{ $album.id }}&amp;track={{ $idx }}&amp;lyrics=1">歌词 / 在音乐页打开 →</a>
     </div>
     <audio id="statusAudio" preload="metadata" src="{{ $track.src }}"></audio>
+
+    <div class="status-lyrics" id="statusLyrics" aria-label="歌词">
+      <div class="status-lyrics-head">
+        <span class="status-lyrics-title">歌词</span>
+        <label class="status-ly-toggle" title="显示 / 隐藏中文翻译">
+          <input type="checkbox" id="statusLyZh" checked>
+          <span>译文</span>
+        </label>
+      </div>
+      <div class="status-ly-body" id="statusLyBody" tabindex="0">
+        {{- if and $trackLyr $trackLyr.instrumental }}
+        <p class="status-ly-empty">纯音乐 · 请欣赏</p>
+        {{- else if and $trackLyr $trackLyr.lines }}
+        {{- range $ln := $trackLyr.lines }}
+        <div class="status-ly-line" data-t="{{ index $ln 0 }}" title="点击跳到这一句">
+          <span class="status-ly-en">{{ index $ln 1 }}</span>
+          {{- if index $ln 2 }}<span class="status-ly-zh">{{ index $ln 2 }}</span>{{ end }}
+        </div>
+        {{- end }}
+        {{- else }}
+        <p class="status-ly-empty">暂无歌词</p>
+        {{- end }}
+      </div>
+    </div>
   </div>
 </section>
 

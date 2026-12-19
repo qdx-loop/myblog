@@ -181,6 +181,13 @@
       var row = document.createElement("div");
       row.className = "ly-line";
       row.dataset.t = String(ln[0]);
+      row.title = "点击跳到这一句";
+      row.addEventListener("click", function () {
+        var t = Number(ln[0]) || 0;
+        if (audio.readyState >= 1) audio.currentTime = t;
+        syncLyrics(t, true);
+        if (audio.paused) play();
+      });
       var en = document.createElement("span");
       en.className = "ly-en";
       en.textContent = ln[1] || "";
