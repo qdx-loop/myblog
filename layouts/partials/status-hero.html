@@ -1,0 +1,57 @@
+{{- /* 首页「状态」：专辑封面做背景（毛玻璃云母）+ 单独一首歌 + 简介 */ -}}
+{{- $st := hugo.Data.status -}}
+{{- if and $st $st.enabled -}}
+{{- $album := false -}}
+{{- range hugo.Data.albums -}}{{- if eq .id $st.album -}}{{- $album = . -}}{{- end -}}{{- end -}}
+{{- if $album -}}
+{{- $idx := sub (int ($st.track | default 1)) 1 -}}
+{{- if lt $idx 0 -}}{{- $idx = 0 -}}{{- end -}}
+{{- $track := index $album.tracks $idx -}}
+{{- $bg := $album.cover -}}
+{{- $card := $album.cover -}}
+{{- with resources.Get (printf "covers/%s" (path.Base $album.cover)) -}}
+  {{- $bg = (.Resize "1400x1400 webp q70").RelPermalink -}}
+  {{- $card = (.Resize "480x480 webp q85").RelPermalink -}}
+{{- end -}}
+{{- $css := resources.Get "css/status-hero.css" | minify | fingerprint "sha256" -}}
+<link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">
+
+<div class="status-bg" aria-hidden="true">
+  <div class="status-bg-img" style="background-image:url('{{ $bg }}')"></div>
+  <div class="status-bg-veil"></div>
+  <div class="status-bg-grain"></div>
+</div>
+
+<section class="status-hero" id="statusHero" aria-labelledby="statusTitle" data-src="{{ $track.src }}">
+  <div class="status-art">
+    <div class="status-vinyl" aria-hidden="true"><i></i></div>
+    <img class="status-cover" src="{{ $card }}" alt="{{ $album.title }} 封面" width="480" height="480" fetchpriority="high">
+  </div>
+  <div class="status-info">
+    <p class="status-eyebrow"><span class="status-dot" aria-hidden="true"></span>{{ $st.label | default "此刻状态" }}</p>
+    <h2 class="status-title" id="statusTitle">{{ $track.title }}</h2>
+    <p class="status-meta">{{ $album.artist }}{{ with $album.note }} · {{ . }}{{ end }} · {{ $album.title }}{{ if $album.year }}（{{ $album.year }}）{{ end }}</p>
+    {{- with $st.note }}
+    <div class="status-note">{{ . | markdownify }}</div>
+    {{- end }}
+    <div class="status-actions">
+      <button class="status-play" id="statusPlay" type="button" aria-label="播放 {{ $track.title }}" data-state="paused">
+        <svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg>
+        <svg class="ico-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/></svg>
+      </button>
+      <div class="status-bar-wrap">
+        <input class="status-bar" id="statusBar" type="range" min="0" max="1000" value="0" aria-label="播放进度">
+        <div class="status-times"><span id="statusNow">0:00</span><span id="statusTotal">{{ printf "%d:%02d" (div (int $track.duration) 60) (mod (int $track.duration) 60) }}</span></div>
+      </div>
+      <a class="status-link" href="/music/?album={{ $album.id }}&amp;track={{ $idx }}&amp;lyrics=1">歌词 / 在音乐页打开 →</a>
+    </div>
+    <audio id="statusAudio" preload="metadata" src="{{ $track.src }}"></audio>
+  </div>
+</section>
+
+{{- with resources.Get "js/status-hero.js" }}
+  {{- $js := . | minify | fingerprint "sha256" }}
+  <script src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" defer></script>
+{{- end }}
+{{- end -}}
+{{- end -}}

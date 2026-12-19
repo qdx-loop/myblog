@@ -17,17 +17,21 @@ Cloudflare Pages 构建：命令 `hugo`，输出目录 `public`。
 content/posts/            文章（YAML front matter）
 content/music.md          音乐页入口（layout: music）
 layouts/_default/music.html   音乐页模板
-assets/js/vinyl.js        音乐页：唱片架 + 播放器（原生 JS）
-assets/css/vinyl.css      音乐页：唱片架 + 播放器样式
-assets/js/home-vinyl.js   首页：小唱机拖放播放
-assets/css/vinyl-shelf.css 首页：小唱机与竖排唱片样式
+assets/js/vinyl.js        音乐页：唱片架 + 播放器 + 歌词面板（原生 JS）
+assets/css/vinyl.css      音乐页：唱片架 + 播放器 + 歌词样式
+layouts/partials/status-hero.html   首页「状态」卡片（专辑封面背景 + 单曲）
+assets/css/status-hero.css          首页「状态」：毛玻璃云母样式
+assets/js/status-hero.js            首页「状态」：播放与进度
 data/albums.yaml          专辑与曲目数据（脚本生成）
+data/status.yaml          首页「状态」：专辑/曲目/简介
 data/notice.toml          全站通告开关
 static/music/<id>/NN.mp3  音频
 static/covers/<id>.jpg    专辑封面
+static/lyrics/<id>.json   每张专辑的歌词（原文 + 中文翻译 + 时间戳）
 hugo.toml                 站点配置（含 menu、params、favicon）
 console/                  本地控制台（文章/设置/文件/预览/发布/Git）
 tools/build_music.py      扫描本地音乐库 → 转码 + 封面 + 生成 albums.yaml
+tools/fetch_lyrics.py     抓取歌词（网易云，原文 + 中文翻译）
 ```
 
 ## 本地
@@ -39,13 +43,27 @@ bash console/run.sh     # 控制台 http://127.0.0.1:8787
 
 ## 音乐页（/music/）
 
-音乐页做成唱片店货架：专辑封面一张张立着（略微倾斜、边缘互相压住），左右可拖动翻看；点一张即开始播放，底部播放条显示旋转的小唱片与唱臂，点 ☰ 看曲目列表。首页底部是小唱机 + 竖排唱片：把唱片拖到唱机上，或直接点按，都会开始播放。
+音乐页做成唱片店货架：专辑封面一张张立着（略微倾斜、边缘互相压住），左右可拖动翻看；点一张即开始播放，底部播放条显示旋转的小唱片与唱臂，点 ☰ 看曲目列表，点「词」看歌词。
 
 - 数据：`data/albums.yaml`（7 张披头士专辑 / 116 首），由 `tools/build_music.py` 生成
 - 整轨专辑会按 iTunes 曲目表自动切分成单曲（`MUSIC_SPLIT=0` 可关闭）
-- 首页底部有「小唱机 + 竖排唱片」，拖到唱机或点按即在本页播放；点「打开唱片架 →」进 `/music/`
+- 歌词：`static/lyrics/<专辑 id>.json`，每行 `[时间, 原文, 中文翻译]`；播放时自动高亮当前行并滚动，面板右上角可关闭译文（偏好记在 `localStorage: vinyl:lyrics-zh`）
+- 歌词抓取：`python3 tools/fetch_lyrics.py`（增量）或 `--force` 全部重抓；来源网易云音乐，纯音乐（如 Flying）与无歌词曲目显示对应提示
 - 音频：`static/music/<专辑 id>/NN.mp3`（默认 64 kbps，单文件需 < 25 MB —— Cloudflare Pages 上限）
 - 封面：优先从音频内嵌图提取；没有则从 Deezer / iTunes 公共接口下载（1000/600px）；都失败才生成本地风格封面
+
+## 首页「状态」
+
+首页用专辑封面做背景（模糊 + 云母颗粒 + 毛玻璃卡片），单独展示一首歌作为「此刻状态」，可试听并跳到音乐页看歌词。改 `data/status.yaml` 即可：
+
+```yaml
+enabled: true
+label: 此刻状态
+album: abbey-road     # data/albums.yaml 里的 id
+track: 2              # 从 1 开始；Abbey Road 第 2 首 = Something
+note: |               # 支持 Markdown：歌曲简介 + 为什么选它
+  ...
+```
 
 重新扫描本地音乐库（跳过已存在的 mp3，只补新增/缺失）：
 
