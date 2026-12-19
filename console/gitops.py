@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -202,6 +203,9 @@ def _iter_transports(
         if rc == 0:
             log(f"[OK] 推送成功（{t['name']}）")
             return True, 0
+        if rc in (-15, -9, 143, 137):
+            log("[CANCEL] 推送进程被终止")
+            return False, 130
         if _is_conflict(out):
             log(f"[CONFLICT] {t['name']} 报告非快进：远端有本地没有的提交")
             return False, 2
@@ -300,10 +304,14 @@ def diff_text(path: str | None = None, staged: bool = False) -> str:
     return out if rc == 0 else ""
 
 
+_REV_RE = re.compile(r"^[0-9A-Za-z._~^/{}-]+$")
+
+
 def show_commit(rev: str) -> str:
-    if not rev or len(rev) > 64 or any(c.isspace() for c in rev):
+    # 拒绝以 - 开头的参数形态，避免被 git 当成选项
+    if not rev or len(rev) > 64 or rev.startswith("-") or not _REV_RE.match(rev):
         return ""
-    rc, out = run(["git", "show", "--stat", "--patch", rev], timeout=60)
+    rc, out = run(["git", "show", "--stat", "--patch", rev, "--"], timeout=60)
     return out if rc == 0 else f"(无法显示 {rev})"
 
 

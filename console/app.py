@@ -50,6 +50,8 @@ CONFIG_DIR = Path(os.path.expanduser("~/.config/myblog-console"))
 CONFIG_FILE = CONFIG_DIR / "config.json"
 BACKUP_DIR = CONFIG_DIR / "backups"
 TRASH_DIR = CONFIG_DIR / "trash"
+BACKUP_KEEP = 10      # 每个配置文件最多保留的备份份数
+TRASH_KEEP_MAX = 50   # 回收站最多保留的条目数
 
 SITE_URL = g.SITE_URL
 
@@ -133,8 +135,15 @@ def rel_of(p: Path) -> str:
 def atomic_write(p: Path, data: bytes) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.parent / (p.name + ".mbc-tmp")
-    tmp.write_bytes(data)
-    os.replace(tmp, p)
+    try:
+        tmp.write_bytes(data)
+        os.replace(tmp, p)
+    except BaseException:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
 
 
 def etag_of(data: bytes) -> str:
@@ -203,7 +212,8 @@ def start_job(kind: str, fn: Callable[[Job], tuple[str, int] | None]) -> Job:
             job.rc = 1
             return
         state, rc = result if isinstance(result, tuple) else ("done", 0)
-        job.state = state
+        if job.state != "canceled":
+            job.state = state
         job.rc = rc
 
     t = threading.Thread(target=runner, daemon=True)
@@ -299,6 +309,17 @@ def _json() -> dict:
 def _arg(name: str, default=None):
     v = request.args.get(name)
     return default if v is None else v
+
+
+def _int_arg(name: str, default: int, lo: int, hi: int) -> int:
+    raw = _arg(name)
+    if raw is None or raw == "":
+        return default
+    try:
+        v = int(raw)
+    except (TypeError, ValueError):
+        raise ApiError(f"{name} 必须是整数")
+    return max(lo, min(hi, v))
 
 
 # ---------------------------------------------------------------------------
@@ -432,8 +453,13 @@ def api_file_rename():
         raise ApiError("源不存在", 404)
     if dst.exists():
         raise ApiError("目标已存在", 409)
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    src.rename(dst)
+    if src.is_dir() and src in dst.parents:
+        raise ApiError("不能把目录移动到自身内部")
+    try:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        src.rename(dst)
+    except OSError as e:
+        raise ApiError(f"重命名失败：{e}")
     return jsonify({"ok": True, "to": rel_of(dst)})
 
 
@@ -446,6 +472,10 @@ def api_file_delete():
         raise ApiError("路径不存在", 404)
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     dest = TRASH_DIR / ts / rel
+    n = 2
+    while dest.exists():
+        dest = TRASH_DIR / f"{ts}-{n}" / rel
+        n += 1
     dest.parent.mkdir(parents=True, exist_ok=True)
     # 目录或文件整体移入回收站
     os.replace(p, dest) if p.is_file() else _move_tree(p, dest)
@@ -461,15 +491,22 @@ def _move_tree(src: Path, dest: Path) -> None:
 
 
 def _prune_trash() -> None:
+    """回收站按天数 + 条数双重上限清理，避免长期占用空间。"""
     keep = int(CONFIG.get("trash_keep_days", 30) or 0)
-    if keep <= 0:
-        return
-    cutoff = time.time() - keep * 86400
+    cutoff = time.time() - keep * 86400 if keep > 0 else None
     try:
-        for d in TRASH_DIR.iterdir():
-            if d.is_dir() and d.stat().st_mtime < cutoff:
-                import shutil
+        dirs = [d for d in TRASH_DIR.iterdir() if d.is_dir()]
+        dirs.sort(key=lambda d: d.name)  # 目录名是 UTC 时间戳，天然有序
+        drop = set()
+        if cutoff is not None:
+            drop.update(d for d in dirs if d.stat().st_mtime < cutoff)
+        remain = [d for d in dirs if d not in drop]
+        if len(remain) > TRASH_KEEP_MAX:
+            drop.update(remain[: len(remain) - TRASH_KEEP_MAX])
+        if drop:
+            import shutil
 
+            for d in drop:
                 shutil.rmtree(d, ignore_errors=True)
     except OSError:
         pass
@@ -478,7 +515,7 @@ def _prune_trash() -> None:
 @app.get("/api/search")
 def api_search():
     q = (_arg("q", "") or "").strip()
-    limit = int(_arg("limit", 50) or 50)
+    limit = _int_arg("limit", 50, 1, 500)
     if not q:
         return jsonify({"hits": []})
     ql = q.lower()
@@ -511,11 +548,21 @@ def api_search():
 # ---------------------------------------------------------------------------
 # 步骤 3 — 文章管理
 # ---------------------------------------------------------------------------
+POSTS_DIR = ROOT / "content" / "posts"
+
+
 def _post_files() -> list[Path]:
-    posts_dir = ROOT / "content" / "posts"
-    if not posts_dir.is_dir():
+    if not POSTS_DIR.is_dir():
         return []
-    return sorted(posts_dir.rglob("*.md"))
+    return sorted(POSTS_DIR.rglob("*.md"))
+
+
+def _post_file(rel: str) -> Path:
+    """文章接口只允许 content/posts 下的 .md 文件。"""
+    p = resolve(rel)
+    if not p.is_relative_to(POSTS_DIR) or p.suffix.lower() != ".md":
+        raise BadPath("只能操作 content/posts 下的 .md 文章")
+    return p
 
 
 def _date_ts(raw) -> float:
@@ -581,7 +628,7 @@ def api_posts():
 @app.get("/api/post")
 def api_post_get():
     rel = _arg("path", "")
-    p = resolve(rel)
+    p = _post_file(rel)
     if not p.is_file():
         raise ApiError("文章不存在", 404)
     raw_bytes = p.read_bytes()
@@ -603,7 +650,7 @@ def api_post_get():
 def api_post_put():
     body = _json()
     rel = body.get("path", "")
-    p = resolve(rel)
+    p = _post_file(rel)
     if not p.is_file():
         raise ApiError("文章不存在", 404)
     current = p.read_bytes()
@@ -615,6 +662,16 @@ def api_post_put():
     meta = body.get("meta")
     if not isinstance(meta, dict):
         raise ApiError("meta 必须是对象")
+    if "title" in meta and (not isinstance(meta["title"], str) or not meta["title"].strip()):
+        raise ApiError("标题不能为空")
+    for _k in ("tags", "categories"):
+        if _k in meta and not (
+            isinstance(meta[_k], list)
+            and all(isinstance(x, (str, int, float)) for x in meta[_k])
+        ):
+            raise ApiError(f"{_k} 必须是数组")
+    if "weight" in meta and not isinstance(meta["weight"], int):
+        raise ApiError("weight 必须是整数")
     content = body.get("body", "")
     if not isinstance(content, str):
         raise ApiError("body 必须是字符串")
@@ -632,6 +689,8 @@ def api_post_new():
         raise ApiError("标题不能为空")
     tags = body.get("tags") or []
     categories = body.get("categories") or []
+    if not isinstance(tags, list) or not isinstance(categories, list):
+        raise ApiError("tags / categories 必须是数组")
     description = str(body.get("description", "") or "")
     draft = bool(body.get("draft", False))
     filename = str(body.get("filename", "") or "").strip()
@@ -824,7 +883,22 @@ def _config_backup(rel: str, data: bytes) -> str | None:
         target = BACKUP_DIR / f"{base}.{stamp}-{n}"
         n += 1
     target.write_bytes(data)
+    _prune_backups(base)
     return target.name
+
+
+def _prune_backups(base: str) -> None:
+    """每个配置文件只保留最近 BACKUP_KEEP 份备份，避免无限增长。"""
+    try:
+        items = [p for p in BACKUP_DIR.glob(base + ".*") if p.is_file()]
+        items.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+        for p in items[BACKUP_KEEP:]:
+            try:
+                p.unlink()
+            except OSError:
+                pass
+    except OSError:
+        pass
 
 
 @app.get("/api/config/list")
@@ -1220,8 +1294,8 @@ def api_status():
 
 @app.get("/api/git/log")
 def api_git_log():
-    limit = int(_arg("limit", 20) or 20)
-    return jsonify(g.log_recent(min(max(limit, 1), 200)))
+    limit = _int_arg("limit", 20, 1, 200)
+    return jsonify(g.log_recent(limit))
 
 
 @app.get("/api/git/diff")
@@ -1308,10 +1382,14 @@ def api_job_publish():
                     job.log("[HINT] 存在冲突，请手动解决后执行 git rebase --continue，或 git rebase --abort 放弃")
                 return "failed", rc
 
+        if job.state == "canceled":
+            return "canceled", 0
         # 3) build check
         if mode == "normal" and not skip_build:
             if g.build_check(job.log, force_build) != 0:
                 return "failed", 1
+        if job.state == "canceled":
+            return "canceled", 0
 
         # 4) stage
         if scope == "posts":
@@ -1344,6 +1422,8 @@ def api_job_publish():
             for line in out.split("\n")[:20]:
                 job.log("    " + line)
 
+        if job.state == "canceled":
+            return "canceled", 0
         # 7) push
         if mode == "force":
             job.log("[PUSH] 强制推送 (force)")
@@ -1360,6 +1440,9 @@ def api_job_publish():
                 job.log("[INFO] Cloudflare Pages 构建中，通常 1-2 分钟")
                 job.log(f"[URL] {SITE_URL}")
             return "done", 0
+        if code == 130 or job.state == "canceled":
+            job.log("[INFO] 任务已取消")
+            return "canceled", 0
         if code == 2:
             job.log("[HINT] 非快进冲突：可点击「拉取合并」或「强制推送」")
             return "conflict", code
@@ -1375,7 +1458,7 @@ def api_job_get(jid):
     job = JOBS.get(jid)
     if not job:
         raise ApiError("任务不存在", 404)
-    offset = int(_arg("offset", 0) or 0)
+    offset = _int_arg("offset", 0, 0, 10_000_000)
     return jsonify(job.snapshot(offset))
 
 
@@ -1384,6 +1467,9 @@ def api_job_cancel(jid):
     job = JOBS.get(jid)
     if not job:
         raise ApiError("任务不存在", 404)
+    if job.state != "running":
+        return jsonify({"ok": True, "state": job.state})
+    job.state = "canceled"
     proc = job.proc
     if proc is not None:
         try:
@@ -1391,8 +1477,7 @@ def api_job_cancel(jid):
             threading.Timer(2.0, lambda: _force_kill(proc)).start()
         except Exception:
             pass
-    job.state = "canceled"
-    return jsonify({"ok": True})
+    return jsonify({"ok": True, "state": "canceled"})
 
 
 def _force_kill(proc):
@@ -1412,6 +1497,46 @@ PREVIEW = {
     "log": collections.deque(maxlen=400),
     "lock": threading.Lock(),
 }
+PREVIEW_PID_FILE = CONFIG_DIR / "preview.pid"
+
+
+def _pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def _preview_pid() -> int | None:
+    """当前预览进程 PID：优先内存句柄；控制台重启后靠 pid 文件接管孤儿 hugo。"""
+    proc = PREVIEW["proc"]
+    if proc is not None and proc.poll() is None:
+        return proc.pid
+    try:
+        pid = int(PREVIEW_PID_FILE.read_text().strip())
+    except (OSError, ValueError):
+        return None
+    if pid <= 0 or not _pid_alive(pid):
+        return None
+    try:
+        cmd = Path(f"/proc/{pid}/cmdline").read_bytes().decode("utf-8", "replace")
+        cwd = Path(f"/proc/{pid}/cwd").resolve()
+    except OSError:
+        return None
+    if "hugo" in cmd and "server" in cmd and cwd == ROOT:
+        return pid
+    return None
+
+
+def _write_preview_pid(pid: int | None) -> None:
+    try:
+        if pid is None:
+            PREVIEW_PID_FILE.unlink(missing_ok=True)
+        else:
+            PREVIEW_PID_FILE.write_text(str(pid))
+    except OSError:
+        pass
 
 
 def _preview_reader(proc):
@@ -1424,7 +1549,7 @@ def _preview_reader(proc):
 
 def _start_preview() -> dict:
     with PREVIEW["lock"]:
-        if PREVIEW["proc"] is not None and PREVIEW["proc"].poll() is None:
+        if _preview_pid() is not None:
             return {"running": True, "url": PREVIEW["url"]}
         PREVIEW["log"].clear()
         try:
@@ -1452,32 +1577,49 @@ def _start_preview() -> dict:
             return {"running": False, "url": PREVIEW["url"], "error": "hugo 不可用"}
         PREVIEW["proc"] = proc
         threading.Thread(target=_preview_reader, args=(proc,), daemon=True).start()
+        # 等一小会儿确认没有立即退出（端口被占、配置错误等）
+        for _ in range(12):
+            if proc.poll() is not None:
+                break
+            time.sleep(0.1)
+        if proc.poll() is not None:
+            PREVIEW["proc"] = None
+            _write_preview_pid(None)
+            err = "\n".join(list(PREVIEW["log"])[-8:])
+            return {"running": False, "url": PREVIEW["url"], "error": err or "hugo 启动失败"}
+        _write_preview_pid(proc.pid)
         return {"running": True, "url": PREVIEW["url"]}
 
 
 def _stop_preview() -> dict:
     with PREVIEW["lock"]:
         proc = PREVIEW["proc"]
-        if proc is None or proc.poll() is not None:
+        pid = _preview_pid()
+        if pid is None:
             PREVIEW["proc"] = None
+            _write_preview_pid(None)
             return {"running": False, "url": PREVIEW["url"]}
         try:
-            os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+            os.killpg(os.getpgid(pid), signal.SIGTERM)
         except Exception:
             try:
-                proc.terminate()
+                os.kill(pid, signal.SIGTERM)
             except Exception:
                 pass
 
         def _kill():
             try:
-                if proc.poll() is None:
-                    os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+                if _pid_alive(pid):
+                    try:
+                        os.killpg(os.getpgid(pid), signal.SIGKILL)
+                    except Exception:
+                        os.kill(pid, signal.SIGKILL)
             except Exception:
                 pass
 
         threading.Timer(3.0, _kill).start()
         PREVIEW["proc"] = None
+        _write_preview_pid(None)
         return {"running": False, "url": PREVIEW["url"]}
 
 
@@ -1488,8 +1630,7 @@ def api_preview_start():
 
 @app.get("/api/preview/status")
 def api_preview_status():
-    proc = PREVIEW["proc"]
-    running = proc is not None and proc.poll() is None
+    running = _preview_pid() is not None
     return jsonify(
         {
             "running": running,

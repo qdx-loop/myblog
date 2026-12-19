@@ -141,7 +141,8 @@ def find_key(text: str, table: str, key: str) -> tuple[int, int] | None:
         return None
     lines = _split_lines(text)
     start, end = span
-    pat = re.compile(r"^(\s*)(?:'?" + re.escape(key) + r"'?|\"?" + re.escape(key) + r"\"?)\s*=\s*")
+    k = re.escape(key)
+    pat = re.compile(r"^(\s*)(?:'" + k + r"'|\"" + k + r'"|' + k + r")\s*=\s*")
     for i in range(start, end):
         m = pat.match(lines[i])
         if m:
@@ -241,7 +242,7 @@ def set_value(text: str, table: str, key: str, value) -> str:
         prefer_single = _original_prefers_single(val_txt)
         indent = re.match(r"^\s*", lines[i]).group(0)
         literal = _render_literal(value, prefer_single, indent)
-        new_line = f"{indent}{key} = {literal}"
+        new_line = f"{indent}{_render_key(key)} = {literal}"
         if comment:
             new_line += "  " + comment
         lines[i:v_end] = new_line.split("\n")
@@ -264,7 +265,8 @@ def set_value(text: str, table: str, key: str, value) -> str:
         # 追加新表
         out = text.rstrip("\n")
         head = f"[{table}]\n{indent}" if table else indent
-        out += f"\n\n{head}{key} = {literal}\n" if out else f"{head}{key} = {literal}\n"
+        k = _render_key(key)
+        out += f"\n\n{head}{k} = {literal}\n" if out else f"{head}{k} = {literal}\n"
         return out
 
     start, end = span
@@ -279,7 +281,7 @@ def set_value(text: str, table: str, key: str, value) -> str:
             i = v_end
         else:
             i += 1
-    lines[insert_at:insert_at] = f"{indent}{key} = {literal}".split("\n")
+    lines[insert_at:insert_at] = f"{indent}{_render_key(key)} = {literal}".split("\n")
     return _join(lines)
 
 

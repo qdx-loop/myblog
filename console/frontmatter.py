@@ -45,6 +45,8 @@ def parse(text: str) -> tuple[dict, str, bool]:
     """
     if not text:
         return {}, "", False
+    if text.startswith("\ufeff"):
+        text = text[1:]
 
     lines = text.split("\n")
     if lines[0].strip() != "---":
@@ -59,10 +61,8 @@ def parse(text: str) -> tuple[dict, str, bool]:
         return {}, text, False
 
     fm_text = "\n".join(lines[1:end])
+    # 结束行 `---` 后的内容就是正文本身（不再吞掉开头的空行，保证 parse/emit 往返一致）
     body = "\n".join(lines[end + 1 :])
-    # 去掉 front matter 结束行后紧跟的一个换行（保留正文其余空白）
-    if body.startswith("\n"):
-        body = body[1:]
 
     try:
         meta = yaml.load(fm_text, Loader=_Loader)

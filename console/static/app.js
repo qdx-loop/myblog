@@ -770,13 +770,18 @@ async function go(route, action) {
 
 /** 保存当前未落盘的编辑；返回 false 表示没保存成功（冲突/出错），调用方应留在原页 */
 async function flushPendingEdits() {
-  if (STATE.route === "posts" && STATE.currentPost && updatePostDirty()) {
-    await savePost(undefined, { silent: true });
-    if (updatePostDirty()) return false;
-  }
-  if (STATE.route === "files" && STATE.currentFile && !STATE.currentFile.binary && updateFileDirty()) {
-    await saveFile(undefined, { silent: true });
-    if (updateFileDirty()) return false;
+  try {
+    if (STATE.route === "posts" && STATE.currentPost && updatePostDirty()) {
+      await savePost(undefined, { silent: true });
+      if (updatePostDirty()) return false;
+    }
+    if (STATE.route === "files" && STATE.currentFile && !STATE.currentFile.binary && updateFileDirty()) {
+      await saveFile(undefined, { silent: true });
+      if (updateFileDirty()) return false;
+    }
+  } catch (err) {
+    toastError(err instanceof ApiError ? err.message : `保存失败：${err.message}`);
+    return false;
   }
   return true;
 }
@@ -882,7 +887,12 @@ async function togglePreviewFromBar() {
       toastOk(`预览已停止${res && res.url ? `：${res.url}` : ""}`);
     } else {
       const res = await api("POST", "/api/preview/start");
-      toastOk(`预览已启动：${(res && res.url) || "http://127.0.0.1:1313/"}`);
+      if (!res || !res.running) {
+        toastError((res && res.error) || "预览启动失败");
+        await refreshStatus();
+        return;
+      }
+      toastOk(`预览已启动：${res.url || "http://127.0.0.1:1313/"}`);
     }
     await refreshStatus();
     if (STATE.route === "preview") loadPreview();
@@ -967,6 +977,8 @@ async function loadPosts() {
     STATE.postsLoaded = true;
     fillDataList("dl-tags", STATE.meta.tags);
     fillDataList("dl-categories", STATE.meta.categories);
+    // 只保留仍存在文章的本机草稿，删掉已删/改名/过期的，别让 localStorage 越积越多
+    prunePostDrafts(new Set(STATE.posts.map((p) => p.path)));
   }
   renderPostList();
 }
@@ -1110,8 +1122,12 @@ function applyPostForm(f) {
   editorSetText($("post-body"), f.body ?? "");
 }
 
-/* ---- 本机草稿：不依赖后端，刷新/崩溃/断网也能找回正在写的正文 ---- */
+/* ---- 本机草稿：不依赖后端，刷新/崩溃/断网也能找回正在写的正文 ----
+   空间有上限：单篇 ≤100k 字符、最多 8 篇、7 天过期，超限自动淘汰最旧的 */
 const DRAFT_PREFIX = "mbc.draft.v1:";
+const DRAFT_MAX_CHARS = 100000;
+const DRAFT_MAX_COUNT = 8;
+const DRAFT_MAX_AGE_MS = 7 * 86400000;
 let draftTimer = null;
 let autosaveTimer = null;
 let savingPost = false;
@@ -1119,6 +1135,17 @@ let postSaveChain = Promise.resolve();
 
 function draftKey(path) {
   return DRAFT_PREFIX + path;
+}
+
+function draftKeys() {
+  const out = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(DRAFT_PREFIX)) out.push(k);
+    }
+  } catch (err) {}
+  return out;
 }
 
 function readPostDraft(path) {
@@ -1138,6 +1165,50 @@ function clearPostDraft(path) {
   } catch (err) {}
 }
 
+function renamePostDraft(from, to) {
+  try {
+    const raw = localStorage.getItem(draftKey(from));
+    if (!raw) return;
+    localStorage.setItem(draftKey(to), raw);
+    localStorage.removeItem(draftKey(from));
+  } catch (err) {}
+}
+
+/** 清理过期 / 无主 / 超量的本机草稿；validPaths 为 null 时只按时间与数量清理 */
+function prunePostDrafts(validPaths) {
+  const now = Date.now();
+  const keep = [];
+  for (const key of draftKeys()) {
+    const path = key.slice(DRAFT_PREFIX.length);
+    let drop = !!(validPaths && !validPaths.has(path));
+    let ts = 0;
+    if (!drop) {
+      try {
+        const d = JSON.parse(localStorage.getItem(key) || "null");
+        ts = d && Number(d.ts) || 0;
+        if (!d || !d.form || typeof d.form.body !== "string" || !ts || now - ts > DRAFT_MAX_AGE_MS) drop = true;
+      } catch (err) {
+        drop = true;
+      }
+    }
+    if (drop) {
+      try {
+        localStorage.removeItem(key);
+      } catch (err) {}
+    } else {
+      keep.push({ key, ts });
+    }
+  }
+  if (keep.length > DRAFT_MAX_COUNT) {
+    keep.sort((a, b) => a.ts - b.ts);
+    for (const it of keep.slice(0, keep.length - DRAFT_MAX_COUNT)) {
+      try {
+        localStorage.removeItem(it.key);
+      } catch (err) {}
+    }
+  }
+}
+
 function saveDraftNow() {
   const post = STATE.currentPost;
   if (!post) return;
@@ -1146,12 +1217,24 @@ function saveDraftNow() {
     clearPostDraft(post.path);
     return;
   }
+  if (snap.length > DRAFT_MAX_CHARS) {
+    // 超大正文不往 localStorage 塞（配额有限），仍由后端自动保存兜底
+    clearPostDraft(post.path);
+    return;
+  }
+  const write = () =>
+    localStorage.setItem(draftKey(post.path), JSON.stringify({ ts: Date.now(), snap, form: currentPostForm() }));
   try {
-    localStorage.setItem(
-      draftKey(post.path),
-      JSON.stringify({ ts: Date.now(), snap, form: currentPostForm() })
-    );
-  } catch (err) {}
+    write();
+    prunePostDrafts(null);
+  } catch (err) {
+    // 配额不足：丢掉最旧的一半再试一次
+    try {
+      const others = draftKeys().filter((k) => k !== draftKey(post.path));
+      for (const k of others.slice(0, Math.max(1, Math.ceil(others.length / 2)))) localStorage.removeItem(k);
+      write();
+    } catch (err2) {}
+  }
 }
 
 function scheduleDraft() {
@@ -1182,7 +1265,12 @@ function scheduleAutosave() {
 async function runAutosave() {
   if (STATE.route !== "posts" || !STATE.currentPost) return;
   if (!updatePostDirty()) return;
-  if (!$("pm-title").value.trim()) return; // 标题清空时先不写盘，免得把 title 写没
+  if (postFormError()) {
+    // 标题为空时不写盘，免得把 title 写没；徽标上明确提示
+    STATE.postSaveError = "invalid";
+    updatePostDirty();
+    return;
+  }
   if (savingPost) {
     scheduleAutosave();
     return;
@@ -1209,21 +1297,42 @@ function updatePostDirty() {
   el.hidden = false;
   const state = savingPost ? "saving" : STATE.postSaveError || "dirty";
   el.dataset.state = state;
-  el.className = "badge " + (state === "conflict" || state === "error" ? "badge-danger" : "badge-warn");
+  el.className =
+    "badge " + (state === "conflict" || state === "error" || state === "invalid" ? "badge-danger" : "badge-warn");
   el.textContent =
     state === "saving" ? "保存中…"
       : state === "conflict" ? "保存冲突"
+      : state === "invalid" ? "标题为空，无法保存"
       : state === "error" ? "保存失败 · 下次编辑重试"
       : autosaveTimer ? "未保存 · 即将自动保存"
       : "未保存";
   return true;
 }
 
+/** 保存前必填项检查；返回错误文案或空串 */
+function postFormError() {
+  if (!$("pm-title").value.trim()) return "标题不能为空，未保存";
+  return "";
+}
+
+function countWords(text) {
+  const s = String(text || "");
+  return (s.match(/[\u4e00-\u9fff]/g) || []).length + (s.match(/[A-Za-z0-9]+/g) || []).length;
+}
+
+function parseDateTs(raw) {
+  const t = Date.parse(String(raw || ""));
+  return Number.isFinite(t) ? t / 1000 : 0;
+}
+
 function collectPostMeta() {
   const meta = {};
   const title = $("pm-title").value.trim();
   if (title) meta.title = title;
-  const date = fromLocalInput($("pm-date").value);
+  const date =
+    fromLocalInput($("pm-date").value) ||
+    (STATE.currentPost && STATE.currentPost.meta && STATE.currentPost.meta.date) ||
+    "";
   if (date) meta.date = date;
   meta.draft = $("pm-draft").checked;
   const weightRaw = $("pm-weight").value.trim();
@@ -1245,7 +1354,12 @@ function collectPostMeta() {
 
 /** 所有保存排队执行，避免自动保存和手动保存交错写同一个文件 */
 function savePost(etagOverride, opts = {}) {
-  const run = () => savePostNow(etagOverride, opts);
+  const path = STATE.currentPost && STATE.currentPost.path;
+  const run = () => {
+    // 排队期间已切到别的文章/删掉文章：这次保存作废，绝不写到别的文件上
+    if (!path || !STATE.currentPost || STATE.currentPost.path !== path) return;
+    return savePostNow(etagOverride, opts);
+  };
   postSaveChain = postSaveChain.then(run, run);
   return postSaveChain;
 }
@@ -1256,14 +1370,23 @@ async function savePostNow(etagOverride, opts = {}) {
     if (!opts.auto) toastInfo("请先选择或新建一篇文章");
     return;
   }
+  if (opts.auto && postSnapshot() === STATE.postSnapshot) return; // 排队的自动保存：内容已落盘就跳过
+  const invalid = postFormError();
+  if (invalid) {
+    STATE.postSaveError = "invalid";
+    updatePostDirty();
+    if (!opts.auto) toastError(invalid);
+    return;
+  }
   const bodyNow = editorText($("post-body"));
+  const metaNow = collectPostMeta();
   const sentSnapshot = postSnapshot();
   const etag = etagOverride || post.etag;
   let res;
   try {
     res = await api("PUT", "/api/post", {
       path: post.path,
-      meta: collectPostMeta(),
+      meta: metaNow,
       body: bodyNow,
       etag,
     });
@@ -1304,15 +1427,17 @@ async function savePostNow(etagOverride, opts = {}) {
     else toastOk(`已保存 ${post.path}`);
   }
   const idx = STATE.posts.findIndex((p) => p.path === post.path);
-  const fresh = collectPostMeta();
   if (idx >= 0) {
+    const dateStr = metaNow.date || STATE.posts[idx].date;
     STATE.posts[idx] = {
       ...STATE.posts[idx],
-      title: fresh.title || STATE.posts[idx].title,
-      date: fresh.date || STATE.posts[idx].date,
-      draft: !!fresh.draft,
-      tags: fresh.tags || [],
-      categories: fresh.categories || [],
+      title: metaNow.title || STATE.posts[idx].title,
+      date: dateStr,
+      date_ts: parseDateTs(dateStr),
+      draft: !!metaNow.draft,
+      tags: metaNow.tags || [],
+      categories: metaNow.categories || [],
+      wordcount: countWords(bodyNow),
       mtime: res && res.mtime ? res.mtime : STATE.posts[idx].mtime,
     };
   }
@@ -2280,6 +2405,11 @@ function markActiveTreeRow(path) {
 }
 
 async function openFile(path, hit) {
+  // 切到另一个文件前先把当前文件的改动存盘，避免直接丢编辑
+  if (STATE.currentFile && STATE.currentFile.path !== path && updateFileDirty()) {
+    await saveFile(undefined, { silent: true });
+    if (updateFileDirty()) return;
+  }
   const data = await api("GET", `/api/file?path=${encodeURIComponent(path)}`);
   STATE.currentFile = data;
   $("file-empty").hidden = true;
@@ -2417,12 +2547,17 @@ async function renameFileDialog() {
   if (!res.ok) return;
   const to = res.value.trim().replace(/^\/+/, "");
   if (!to || to === file.path) return;
+  if (!file.binary && updateFileDirty()) {
+    await saveFile(undefined, { silent: true });
+    if (updateFileDirty()) return;
+  }
   try {
     await api("POST", "/api/file/rename", { from: file.path, to });
   } catch (err) {
     toastError(err instanceof ApiError ? err.message : `重命名失败：${err.message}`);
     return;
   }
+  renamePostDraft(file.path, to);
   toastOk(`已重命名为 ${to}`);
   STATE.currentFile = null;
   await loadFiles(true);
@@ -2447,6 +2582,7 @@ async function deleteFileDialog() {
     toastError(err instanceof ApiError ? err.message : `删除失败：${err.message}`);
     return;
   }
+  clearPostDraft(file.path);
   STATE.currentFile = null;
   showFileEditor(false);
   $("file-binary").hidden = true;
@@ -2636,7 +2772,13 @@ async function startPreview() {
   btn.disabled = true;
   try {
     const res = await api("POST", "/api/preview/start");
-    STATE.preview = { running: !!res.running, url: res.url || "" };
+    STATE.preview = { running: !!res.running, url: (res && res.url) || "" };
+    if (!res || !res.running) {
+      toastError((res && res.error) || "预览启动失败");
+      await loadPreview();
+      refreshStatus().catch(() => {});
+      return;
+    }
     toastOk(`预览已启动：${STATE.preview.url}`);
     await loadPreview();
     refreshStatus().catch(() => {});
@@ -3047,6 +3189,18 @@ async function restoreFile(path) {
   }
   toastOk(`已回滚 ${path}`);
   $("git-diff-panel").hidden = true;
+  // 回滚的是正在编辑的文件：丢掉旧草稿并重新载入，免得自动保存把回滚内容又覆盖回去
+  clearPostDraft(path);
+  clearTimeout(autosaveTimer);
+  autosaveTimer = null;
+  if (STATE.currentPost && STATE.currentPost.path === path) {
+    STATE.currentPost = null;
+    await openPost(path).catch(() => {});
+  }
+  if (STATE.currentFile && STATE.currentFile.path === path) {
+    STATE.currentFile = null;
+    await openFile(path).catch(() => {});
+  }
   await loadGit();
   refreshStatus().catch(() => {});
 }
