@@ -373,7 +373,6 @@ body:has(.status-hero) .footer {
   padding: .3rem .1rem;
   border-radius: 8px;
   cursor: pointer;
-  transition: opacity .2s ease;
 }
 .status-ly-line:hover { background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
 .status-ly-en {
@@ -391,7 +390,7 @@ body:has(.status-hero) .footer {
 }
 .status-lyrics.no-zh .status-ly-zh { display: none; }
 .status-ly-line:not(.is-current) { opacity: .72; }
-.status-ly-line.is-current .status-ly-en { color: var(--accent); font-weight: 600; }
+.status-ly-line.is-current .status-ly-en { color: var(--accent); }
 .status-ly-line.is-current .status-ly-zh { color: color-mix(in srgb, var(--accent) 60%, var(--text-primary)); }
 .status-ly-empty {
   margin: 0;
@@ -421,6 +420,5 @@ body:has(.status-hero) .footer {
 @media (prefers-reduced-motion: reduce) {
   .status-vinyl,
   .status-dot { animation: none !important; }
-  .status-play,
-  .status-ly-line { transition: none; }
+  .status-play { transition: none; }
 }
