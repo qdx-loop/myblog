@@ -101,10 +101,11 @@ class BadPath(Exception):
 
 
 class Conflict(Exception):
-    def __init__(self, current_etag: str, current_content: str):
+    def __init__(self, current_etag: str, current_content: str, current_mtime: int = 0):
         super().__init__("conflict")
         self.current_etag = current_etag
         self.current_content = current_content
+        self.current_mtime = int(current_mtime or 0)
 
 
 class ApiError(Exception):
@@ -148,6 +149,20 @@ def atomic_write(p: Path, data: bytes) -> None:
 
 def etag_of(data: bytes) -> str:
     return hashlib.sha1(data).hexdigest()[:16]
+
+
+def _overwrite_backup(rel: str, data: bytes) -> str | None:
+    """冲突覆盖前给被丢弃的磁盘内容留一份单槽备份（每个路径只保留最近一份，不随次数增长）。"""
+    try:
+        BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+        digest = hashlib.sha1(rel.encode("utf-8")).hexdigest()[:10]
+        target = BACKUP_DIR / f"overwrite-{digest}-{Path(rel).name}"
+        tmp = target.with_name(target.name + ".tmp")
+        tmp.write_bytes(data)
+        os.replace(tmp, target)
+        return target.name
+    except OSError:
+        return None
 
 
 def is_binary(data: bytes) -> bool:
@@ -256,6 +271,7 @@ def _conflict(e: Conflict):
             {
                 "error": "conflict",
                 "current_etag": e.current_etag,
+                "current_mtime": e.current_mtime,
                 "current_content": e.current_content,
                 "current_raw": e.current_content,
             }
@@ -422,14 +438,24 @@ def api_file_put():
     want = body.get("etag")
     if want is not None and want != etag_of(current):
         raise Conflict(
-            etag_of(current), current.decode("utf-8", errors="replace")
+            etag_of(current),
+            current.decode("utf-8", errors="replace"),
+            int(p.stat().st_mtime),
         )
     content = body.get("content", "")
     if not isinstance(content, str):
         raise ApiError("content 必须是字符串")
     new = content.encode("utf-8")
+    backup = _overwrite_backup(rel, current) if body.get("force") is True else None
     atomic_write(p, new)
-    return jsonify({"ok": True, "etag": etag_of(new), "mtime": int(p.stat().st_mtime)})
+    return jsonify(
+        {
+            "ok": True,
+            "etag": etag_of(new),
+            "mtime": int(p.stat().st_mtime),
+            "backup": backup,
+        }
+    )
 
 
 @app.post("/api/file/new")
@@ -647,6 +673,17 @@ def api_post_get():
     )
 
 
+@app.get("/api/post/etag")
+def api_post_etag():
+    """轻量探测：只返回当前 etag/mtime，用于发现外部修改。"""
+    rel = _arg("path", "")
+    p = _post_file(rel)
+    if not p.is_file():
+        raise ApiError("文章不存在", 404)
+    data = p.read_bytes()
+    return jsonify({"etag": etag_of(data), "mtime": int(p.stat().st_mtime)})
+
+
 @app.put("/api/post")
 def api_post_put():
     body = _json()
@@ -658,7 +695,9 @@ def api_post_put():
     want = body.get("etag")
     if want is not None and want != etag_of(current):
         raise Conflict(
-            etag_of(current), current.decode("utf-8", errors="replace")
+            etag_of(current),
+            current.decode("utf-8", errors="replace"),
+            int(p.stat().st_mtime),
         )
     meta = body.get("meta")
     if not isinstance(meta, dict):
@@ -678,8 +717,16 @@ def api_post_put():
         raise ApiError("body 必须是字符串")
     text = fm.emit(meta, content)
     data = text.encode("utf-8")
+    backup = _overwrite_backup(rel, current) if body.get("force") is True else None
     atomic_write(p, data)
-    return jsonify({"ok": True, "etag": etag_of(data), "mtime": int(p.stat().st_mtime)})
+    return jsonify(
+        {
+            "ok": True,
+            "etag": etag_of(data),
+            "mtime": int(p.stat().st_mtime),
+            "backup": backup,
+        }
+    )
 
 
 @app.post("/api/post/new")
@@ -992,7 +1039,7 @@ def api_config_put():
     raw = old_bytes.decode("utf-8", errors="replace")
     want = body.get("etag")
     if want is not None and exists and want != etag_of(old_bytes):
-        raise Conflict(etag_of(old_bytes), raw)
+        raise Conflict(etag_of(old_bytes), raw, int(p.stat().st_mtime))
 
     values = body.get("values")
     arrays = body.get("arrays")

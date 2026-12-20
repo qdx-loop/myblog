@@ -72,7 +72,7 @@ PORT=9000 bash console/run.sh  # 换端口
   内联表/嵌套数组 → JSON 文本框。
 - 保存只提交**与当前值不同**的键（`values` 数组）与改动的数组表（`arrays`），
   后端按表定位只替换值字面量，**保留文件里的注释与缩进**；无变化时不写盘、不备份。
-- 原文模式整文件编辑，「校验」只解析不写盘；保存带 `etag`，外部改动导致 409 时可选择覆盖。
+- 原文模式整文件编辑，「校验」只解析不写盘；保存带 `etag`，外部改动导致 409 时会显示行级差异，可选「载入磁盘版本」或「覆盖磁盘」。
 - 每个文件的备份独立列出（`backups/<文件名>.<时间戳>`），恢复前会先备份当前内容；每个文件只保留最近 10 份，超出自动淘汰最旧的。
 
 站点标题读 `config/_default/languages.zh-cn.toml` 的 `title`（`/api/status.site_title`），
@@ -83,6 +83,7 @@ PORT=9000 bash console/run.sh  # 换端口
 ```
 config.json   # {"port":8787,"root":"/home/qdx/myblog","github_token":"","trash_keep_days":30}  权限 0600
 backups/      # <配置文件名>.<YYYYmmdd-HHMMSS>[-n]  每次配置保存前的原文备份（每文件最多保留 10 份）
+              # overwrite-<路径hash>-<文件名>      冲突「覆盖磁盘」时被覆盖的磁盘版本（单槽，每路径 1 份）
 trash/        # <UTC时间戳>/<原相对路径>      删除的文件（非永久删除，默认保留 30 天，最多 50 条）
 askpass.sh    # 仅当配置了 github_token 时生成，供 HTTPS 推送鉴权
 ```
@@ -93,7 +94,12 @@ askpass.sh    # 仅当配置了 github_token 时生成，供 HTTPS 推送鉴权
 
 - **自动保存**：正文或元信息改动后约 1.2 秒写入磁盘（所有保存串行排队）；切文章、切导航页、点发布前会强制落盘，失败则不跳走。
 - **本机草稿**：改动后 250ms 把未保存内容写入浏览器 `localStorage`；刷新、崩溃或后端不可用时重开该文章自动恢复并提示。空间有上限：单篇 ≤10 万字符、最多 8 篇、7 天过期，文章被删除/改名/保存成功后自动清理。
-- **状态徽标**：`未保存 · 即将自动保存` → `保存中…` → 消失；失败显示 `保存失败 · 下次编辑重试`，冲突显示 `保存冲突`，标题为空显示 `标题为空，无法保存`（不写盘）。
+- **状态徽标**：`未保存 · 即将自动保存` → `保存中…` → 消失；失败显示 `保存失败 · 下次编辑重试`，冲突显示 `保存冲突 · 点击处理`，标题为空显示 `标题为空，无法保存`（不写盘）。
+- **外部修改检测（文章页）**：每 5 秒以及窗口重新聚焦/切回标签页时用轻量接口探测当前文章的 etag。磁盘变了且本地没改动 → 自动载入最新内容并提示；本地有改动 → 暂停自动保存、弹出红色横幅（不打断输入，也不再反复撞 409），草稿带基准 etag 写入 `localStorage`。
+- **冲突处理**：横幅/保存时弹出「保存冲突」对话框，显示行级 diff 与文首信息差异，可选
+  「载入磁盘版本」（放弃本地改动）、「另存为副本」（本地内容另存新文章，原文件不动）、
+  「覆盖磁盘」（服务端先把被覆盖的磁盘版本存一份单槽备份 `overwrite-<hash>-<文件名>`，每个路径只保留最近一份）。
+  冲突未解决时也允许切换文章/导航，本地改动保留为草稿，回来会重新进入冲突态（旧版本写入的、无 etag 的草稿同样按冲突处理）。
 - 正文为空的文章在发布前会弹出确认提醒。
 
 ## 发布与传输链
@@ -138,21 +144,22 @@ python3 -c "import json,pathlib;p=pathlib.Path.home()/'.config/myblog-console/co
 
 ## API 一览
 
-所有路径都是仓库相对路径（如 `content/posts/start.md`）。改动类接口需要 GET 返回的 `etag`；etag 过期返回 409 `{"error":"conflict","current_etag":...,"current_content":...}`。
+所有路径都是仓库相对路径（如 `content/posts/start.md`）。改动类接口需要 GET 返回的 `etag`；etag 过期返回 409 `{"error":"conflict","current_etag":...,"current_mtime":...,"current_content":...}`。冲突后显式覆盖时在 PUT 体里加 `"force":true` 并带上最新 `etag`，服务端会先备份被覆盖的内容（返回 `backup`）。
 
 ```
 GET  /api/status                         站点/分支/变更/领先落后/预览状态
 GET  /api/tree?dir=&depth=1              目录列表
 GET  /api/file?path=                     读文件（含 etag/binary）
 GET  /api/file/download?path=            下载
-PUT  /api/file      {path,content,etag}  保存（409 冲突检测）
+PUT  /api/file      {path,content,etag,force?}  保存（409 冲突检测；force 覆盖前备份）
 POST /api/file/new  {path,content}       新建（存在则 409）
 POST /api/file/rename {from,to}          重命名/移动
 POST /api/file/delete {path}             移入回收站
 GET  /api/search?q=&limit=50             全文搜索
 GET  /api/posts                          文章列表
 GET  /api/post?path=                     读文章（meta/body/etag）
-PUT  /api/post      {path,meta,body,etag}保存文章
+GET  /api/post/etag?path=                只返回 etag/mtime（外部修改探测）
+PUT  /api/post      {path,meta,body,etag,force?}保存文章（force 覆盖前备份）
 POST /api/post/new  {title,tags,...}     新建文章（自动 slug；不写 weight，站点按日期倒序）
 GET  /api/meta                           tags/categories/weights 补全
 POST /api/upload    (multipart file,dir) 上传图片，返回 markdown 语法

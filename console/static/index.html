@@ -145,6 +145,13 @@
           </div>
 
           <form id="post-form" class="post-form" hidden>
+            <div id="post-conflict" class="conflict-bar" role="alert" hidden>
+              <span class="grow" id="post-conflict-msg">文件已被外部修改，自动保存已暂停。</span>
+              <button class="btn btn-sm" id="pc-diff" type="button">查看差异</button>
+              <button class="btn btn-sm" id="pc-reload" type="button">载入磁盘版本</button>
+              <button class="btn btn-sm" id="pc-copy" type="button">另存为副本</button>
+              <button class="btn btn-sm btn-primary-danger" id="pc-overwrite" type="button">覆盖磁盘</button>
+            </div>
             <div class="field-grid">
               <label class="field span-2">
                 <span class="field-label">标题 title</span>

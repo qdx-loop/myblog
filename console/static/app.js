@@ -208,6 +208,8 @@ function cmRefresh(kind) {
   if (cm) requestAnimationFrame(() => cm.refresh());
 }
 
+let suppressPostEvents = false;
+
 function ensurePostEditor() {
   if (!CM_OK) return null;
   if (CM_EDITORS.post) return CM_EDITORS.post;
@@ -221,7 +223,10 @@ function ensurePostEditor() {
     return null;
   }
   cm.getWrapperElement().classList.add("cm-host", "cm-post");
-  cm.on("change", () => onPostBodyEdited());
+  // 程序化载入（打开文章/同步外部修改）时不要触发自动保存与草稿写入
+  cm.on("change", () => {
+    if (!suppressPostEvents) onPostBodyEdited();
+  });
   bindPostDropTarget(cm.getWrapperElement());
   CM_EDITORS.post = cm;
   updateMdStatus();
@@ -288,6 +293,12 @@ function editorFocus(el) {
 
 /** 正文或元信息变化：防丢草稿 + 自动保存 + 字数/预览 */
 function onPostMetaEdited() {
+  if (STATE.postConflict) {
+    // 冲突未解决：保持冲突状态（别让自动保存继续撞 409），只更新本机草稿
+    updatePostDirty();
+    scheduleDraft();
+    return;
+  }
   STATE.postSaveError = "";
   updatePostDirty();
   scheduleDraft();
@@ -592,20 +603,171 @@ function askDialog(opts = {}) {
 const confirmDialog = (title, text, opts = {}) =>
   askDialog({ title, text, okText: opts.okText || "确定", cancelText: opts.cancelText || "取消", danger: opts.danger });
 
-/** 409 冲突：文案固定包含外部修改提示，返回 true 表示覆盖 */
-async function confirmConflict(extra) {
-  const res = await askDialog({
-    title: "保存冲突",
-    text:
-      "文件已被外部修改（可能在 Obsidian 或 Windows 端编辑）。\n\n" +
-      "覆盖：用当前编辑内容保存，磁盘上的外部改动会丢失。\n" +
-      "放弃：保留磁盘上的版本，本次编辑不保存。" +
-      (extra ? `\n\n${extra}` : ""),
-    okText: "覆盖",
-    cancelText: "放弃",
-    danger: true,
+/** 多选项对话框：buttons=[{id,label,kind?: "primary"|"danger"|"ghost"}]，返回所选 id；关闭返回 "cancel" */
+function chooseDialog(opts = {}) {
+  return new Promise((resolve) => {
+    const dlg = dlgEl();
+    const buttons = opts.buttons || [];
+    if (!dlg) {
+      const fallback = buttons.find((b) => b.kind === "primary" || b.kind === "danger");
+      const ok = window.confirm(`${opts.title || ""}\n${opts.text || ""}\n[确定 = ${fallback ? fallback.label : "取消"}]`);
+      resolve(ok && fallback ? fallback.id : "cancel");
+      return;
+    }
+    clearNode(dlg);
+    dlg.classList.toggle("dlg-wide", !!opts.wide);
+    const body = make("div", "dlg-body");
+    if (opts.title) body.appendChild(make("div", "dlg-title", opts.title));
+    if (opts.text) body.appendChild(make("div", "dlg-text", opts.text));
+    if (opts.node) body.appendChild(opts.node);
+    dlg.appendChild(body);
+    const actions = make("div", "dlg-actions");
+    let settled = false;
+    const finish = (choice) => {
+      if (settled) return;
+      settled = true;
+      dlg.removeEventListener("close", onClose);
+      if (dlg.open) dlg.close();
+      resolve(choice);
+    };
+    const onClose = () => finish("cancel");
+    dlg.addEventListener("close", onClose);
+    for (const b of buttons) {
+      const cls =
+        b.kind === "danger" ? "btn btn-primary-danger" : b.kind === "primary" ? "btn btn-primary" : "btn btn-ghost";
+      const btn = make("button", cls, b.label);
+      btn.type = "button";
+      btn.dataset.choice = b.id;
+      btn.addEventListener("click", () => finish(b.id));
+      actions.appendChild(btn);
+    }
+    dlg.appendChild(actions);
+    if (!dlg.open) dlg.showModal();
+    // 默认焦点落在安全选项（主按钮 > 取消/幽灵按钮），避免回车直接触发「覆盖磁盘」
+    const def =
+      actions.querySelector(".btn-primary") ||
+      actions.querySelector(".btn-ghost") ||
+      actions.lastElementChild;
+    if (def) def.focus();
   });
-  return res.ok;
+}
+
+/** 逐行 diff（旧=磁盘，新=本地）：返回 {t:"="|"+"|"-", s} 序列 */
+function diffLines(oldText, newText) {
+  const a = String(oldText ?? "").replace(/\r\n/g, "\n").split("\n");
+  const b = String(newText ?? "").replace(/\r\n/g, "\n").split("\n");
+  let pre = 0;
+  while (pre < a.length && pre < b.length && a[pre] === b[pre]) pre++;
+  let suf = 0;
+  while (suf < a.length - pre && suf < b.length - pre && a[a.length - 1 - suf] === b[b.length - 1 - suf]) suf++;
+  const am = a.slice(pre, a.length - suf);
+  const bm = b.slice(pre, b.length - suf);
+  const ops = [];
+  for (let i = 0; i < pre; i++) ops.push({ t: "=", s: a[i] });
+  if (am.length * bm.length <= 400000) {
+    const n = am.length, m = bm.length;
+    const w = m + 1;
+    const dp = new Uint16Array((n + 1) * w);
+    for (let i = n - 1; i >= 0; i--) {
+      for (let j = m - 1; j >= 0; j--) {
+        dp[i * w + j] = am[i] === bm[j]
+          ? dp[(i + 1) * w + j + 1] + 1
+          : Math.max(dp[(i + 1) * w + j], dp[i * w + j + 1]);
+      }
+    }
+    let i = 0, j = 0;
+    while (i < n && j < m) {
+      if (am[i] === bm[j]) { ops.push({ t: "=", s: am[i] }); i++; j++; }
+      else if (dp[(i + 1) * w + j] >= dp[i * w + j + 1]) { ops.push({ t: "-", s: am[i] }); i++; }
+      else { ops.push({ t: "+", s: bm[j] }); j++; }
+    }
+    while (i < n) ops.push({ t: "-", s: am[i++] });
+    while (j < m) ops.push({ t: "+", s: bm[j++] });
+  } else {
+    for (const s of am) ops.push({ t: "-", s });
+    for (const s of bm) ops.push({ t: "+", s });
+  }
+  for (let i = a.length - suf; i < a.length; i++) ops.push({ t: "=", s: a[i] });
+  return ops;
+}
+
+/** 生成带上下文的 diff 预览节点 + 增删行数 */
+function diffPreview(oldText, newText) {
+  const ops = diffLines(oldText, newText);
+  let added = 0, removed = 0;
+  for (const o of ops) {
+    if (o.t === "+") added++;
+    else if (o.t === "-") removed++;
+  }
+  const keep = new Uint8Array(ops.length);
+  ops.forEach((o, i) => {
+    if (o.t !== "=") {
+      const lo = Math.max(0, i - 2), hi = Math.min(ops.length - 1, i + 2);
+      for (let k = lo; k <= hi; k++) keep[k] = 1;
+    }
+  });
+  const box = make("div", "diff-box");
+  let shown = 0, skipped = 0, truncated = false;
+  const flushSkip = () => {
+    if (!skipped) return;
+    box.appendChild(make("div", "diff-skip", `… 跳过 ${skipped} 行相同内容`));
+    skipped = 0;
+  };
+  for (let i = 0; i < ops.length; i++) {
+    if (!keep[i]) { skipped++; continue; }
+    flushSkip();
+    if (shown >= 300) { truncated = true; break; }
+    const o = ops[i];
+    const cls = o.t === "+" ? "diff-add" : o.t === "-" ? "diff-del" : "diff-ctx";
+    box.appendChild(make("div", `diff-line ${cls}`, `${o.t === "=" ? "  " : o.t + " "}${o.s}`));
+    shown++;
+  }
+  flushSkip();
+  if (truncated) box.appendChild(make("div", "diff-skip", "…（差异过长，仅显示前 300 行）"));
+  return { node: box, added, removed, same: added === 0 && removed === 0 };
+}
+
+/**
+ * 409 冲突的统一解决对话框。返回 "overwrite" | "reload" | "copy" | "cancel"。
+ * localText 传 null 表示没有可对比的本地文本（如表单模式的设置页）。
+ */
+async function conflictChoice({
+  path,
+  localText = null,
+  remoteText = "",
+  metaNote = "",
+  allowCopy = false,
+  when = 0,
+} = {}) {
+  let node = null;
+  let added = 0, removed = 0;
+  if (localText !== null) {
+    const diff = diffPreview(remoteText, localText);
+    node = diff.node;
+    added = diff.added;
+    removed = diff.removed;
+  }
+  const lines = [];
+  lines.push("文件已被外部修改（可能在 Obsidian、脚本或另一个标签页里改过）。");
+  if (when) lines.push(`磁盘版本修改于：${formatTime(when)}`);
+  if (localText !== null) {
+    if (added || removed) {
+      lines.push(`相对磁盘版本，本地改动：+${added} 行 / -${removed} 行（红色 = 磁盘有而本地没有，绿色 = 本地新增）。`);
+    } else {
+      lines.push("正文与磁盘版本相同（差异可能在文首信息或格式）。");
+    }
+  } else {
+    lines.push("当前表单里的未保存改动还在页面上。");
+  }
+  if (metaNote) lines.push(metaNote);
+  lines.push(`路径：${path}`);
+  const buttons = [
+    { id: "cancel", label: "取消" },
+    { id: "reload", label: "载入磁盘版本" },
+  ];
+  if (allowCopy) buttons.push({ id: "copy", label: "另存为副本" });
+  buttons.push({ id: "overwrite", label: "覆盖磁盘", kind: "danger" });
+  return chooseDialog({ title: "保存冲突", text: lines.join("\n"), node, buttons, wide: true });
 }
 
 /* ------------------------------------------------------------
@@ -749,6 +911,7 @@ const STATE = {
   postsLoaded: false,
   currentPost: null,
   postSnapshot: "",
+  postConflict: null,
   currentFile: null,
   fileSnapshot: "",
   job: null,
@@ -772,6 +935,12 @@ async function go(route, action) {
 async function flushPendingEdits() {
   try {
     if (STATE.route === "posts" && STATE.currentPost && updatePostDirty()) {
+      if (STATE.postConflict) {
+        // 冲突未解决时不强塞覆盖，保留成本机草稿再放行（回来还能恢复）
+        saveDraftNow();
+        toastInfo("保存冲突未解决：本次修改已保留为本地草稿");
+        return true;
+      }
       await savePost(undefined, { silent: true });
       if (updatePostDirty()) return false;
     }
@@ -1043,14 +1212,8 @@ function renderPostList() {
   $("post-count").textContent = `共 ${STATE.posts.length} 篇，显示 ${list.length} 篇`;
 }
 
-async function openPost(path) {
-  // 切到另一篇之前先把当前编辑保存掉，别把没保存的正文冲掉
-  if (STATE.currentPost && STATE.currentPost.path !== path && updatePostDirty()) {
-    await savePost(undefined, { silent: true, auto: true });
-    if (updatePostDirty()) return;
-  }
-  const data = await api("GET", `/api/post?path=${encodeURIComponent(path)}`);
-  STATE.currentPost = data;
+/** 把服务端返回的文章对象填入表单/编辑器（不碰 snapshot 与冲突状态） */
+function fillPostForm(data) {
   $("post-empty").hidden = true;
   $("post-form").hidden = false;
   $("post-path").textContent = data.path;
@@ -1066,22 +1229,354 @@ async function openPost(path) {
     : String(meta.categories ?? "");
   $("pm-description").value = meta.description ?? "";
   ensurePostEditor();
-  editorSetText($("post-body"), data.body ?? "");
+  suppressPostEvents = true;
+  try {
+    editorSetText($("post-body"), data.body ?? "");
+  } finally {
+    suppressPostEvents = false;
+  }
   updateMdStatus();
-  STATE.postSnapshot = postSnapshot();
+  renderPostPreview();
+}
+
+/** 把最新数据同步进左栏列表项（标题/日期/字数等） */
+function syncPostListItem(data) {
+  const idx = STATE.posts.findIndex((p) => p.path === data.path);
+  if (idx < 0) return;
+  const meta = data.meta || {};
+  const dateStr = meta.date || STATE.posts[idx].date;
+  STATE.posts[idx] = {
+    ...STATE.posts[idx],
+    title: meta.title || STATE.posts[idx].title,
+    date: dateStr,
+    date_ts: parseDateTs(dateStr),
+    draft: !!meta.draft,
+    tags: meta.tags || [],
+    categories: meta.categories || [],
+    wordcount: countWords(data.body || ""),
+    mtime: data.mtime || STATE.posts[idx].mtime,
+  };
+  renderPostList();
+}
+
+async function openPost(path, opts = {}) {
+  // 切到另一篇之前先把当前编辑保存掉，别把没保存的正文冲掉
+  if (!opts.skipSave && STATE.currentPost && STATE.currentPost.path !== path && updatePostDirty()) {
+    if (STATE.postConflict) {
+      // 冲突未解决：不强行覆盖，把修改保留为本机草稿后允许切换
+      saveDraftNow();
+      toastInfo("上一篇文章的保存冲突未解决：修改已保留为本地草稿");
+    } else {
+      await savePost(undefined, { silent: true, auto: true });
+      if (updatePostDirty()) return;
+    }
+  }
+  const data = await api("GET", `/api/post?path=${encodeURIComponent(path)}`);
+  STATE.currentPost = data;
+  STATE.postConflict = null;
   STATE.postSaveError = "";
+  renderPostConflictBar();
+  fillPostForm(data);
+  STATE.postSnapshot = postSnapshot();
   // 上次没落盘的草稿（刷新 / 崩溃 / 后端断了）：和磁盘不一样就恢复进编辑器
   const draft = readPostDraft(data.path);
   if (draft && draft.snap && draft.snap !== STATE.postSnapshot && draft.form) {
     applyPostForm(draft.form);
     updateMdStatus();
     renderPostPreview();
-    toast("info", `已恢复上次未保存的草稿（${fmtDraftTime(draft.ts)}），会自动保存`, 8000);
+    if (draft.etag && data.etag && draft.etag !== data.etag) {
+      // 草稿基于旧磁盘版本，磁盘随后又被外部改过：直接进入冲突态，别自动覆盖
+      markPostConflict({ etag: data.etag, mtime: data.mtime, baseEtag: draft.etag });
+      toastError("已恢复上次草稿，但磁盘版本在此期间被外部修改了；自动保存已暂停，请选择覆盖或载入磁盘版本", 9000);
+    } else if (!draft.etag) {
+      // 旧版本写的草稿没记录基准 etag：无法确认磁盘期间有没有被改过，先暂停自动保存让用户确认
+      markPostConflict({ etag: data.etag, mtime: data.mtime, baseEtag: "" });
+      toastError("已恢复上次草稿；无法确认磁盘版本是否被外部改过，自动保存已暂停，请选择覆盖磁盘或载入磁盘版本", 9000);
+    } else {
+      toast("info", `已恢复上次未保存的草稿（${fmtDraftTime(draft.ts)}），会自动保存`, 8000);
+    }
   } else if (draft) {
     clearPostDraft(data.path);
   }
   updatePostDirty();
   renderPostList();
+}
+
+/** 磁盘内容变了且本地没有改动：把最新内容直接载入编辑器（保留光标与滚动位置） */
+async function loadPostFromServer(path, opts = {}) {
+  const data = await api("GET", `/api/post?path=${encodeURIComponent(path)}`);
+  const post = STATE.currentPost;
+  if (!post || post.path !== data.path) return data;
+  const bodyEl = $("post-body");
+  const cm = editorOf(bodyEl);
+  let cur = null, scroll = 0;
+  if (cm && opts.keepCursor) {
+    cur = cm.getCursor();
+    scroll = cm.getScrollInfo().top;
+  }
+  STATE.currentPost = data;
+  fillPostForm(data);
+  if (cm && cur) {
+    try {
+      cm.setCursor(cur);
+      cm.scrollTo(0, scroll);
+    } catch (err) {}
+  }
+  STATE.postSnapshot = postSnapshot();
+  STATE.postSaveError = "";
+  STATE.postConflict = null;
+  clearPostDraft(path);
+  renderPostConflictBar();
+  updatePostDirty();
+  syncPostListItem(data);
+  return data;
+}
+
+/* ---- 保存冲突：暂停自动保存、保留草稿、显示横幅，用户显式选择怎么处理 ---- */
+function markPostConflict(info = {}) {
+  const post = STATE.currentPost;
+  if (!post) return;
+  STATE.postConflict = {
+    etag: info.etag || null,
+    mtime: info.mtime || 0,
+    // 草稿基于哪个旧版本写的：用户离开再回来时靠它重新识别出冲突
+    baseEtag: info.baseEtag || post.etag || "",
+  };
+  STATE.postSaveError = "conflict";
+  clearTimeout(autosaveTimer);
+  autosaveTimer = null;
+  saveDraftNow();
+  renderPostConflictBar();
+  updatePostDirty();
+}
+
+function clearPostConflict() {
+  STATE.postConflict = null;
+  if (STATE.postSaveError === "conflict") STATE.postSaveError = "";
+  renderPostConflictBar();
+}
+
+function renderPostConflictBar() {
+  const bar = $("post-conflict");
+  if (!bar) return;
+  const on = !!(STATE.postConflict && STATE.currentPost);
+  bar.hidden = !on;
+  if (!on) return;
+  const msg = $("post-conflict-msg");
+  if (msg) {
+    const when = STATE.postConflict.mtime ? `（磁盘版本修改于 ${formatTime(STATE.postConflict.mtime)}）` : "";
+    msg.textContent = `文件已在外部被修改${when}。自动保存已暂停，你的修改仍保留在本机草稿里，请选择如何处理：`;
+  }
+}
+
+/** 比较本地表单与磁盘版本的文首信息，生成差异说明（没有差异返回空串） */
+function postMetaDiffNote(localMeta, remoteMeta) {
+  const labels = {
+    title: "标题",
+    date: "日期",
+    draft: "草稿",
+    weight: "权重",
+    author: "作者",
+    tags: "标签",
+    categories: "分类",
+    description: "摘要",
+  };
+  const norm = (k, v) => {
+    if (k === "date") return parseDateTs(v);
+    if (k === "weight") return Number.isInteger(v) ? v : null;
+    if (k === "draft") return !!v;
+    if (k === "tags" || k === "categories") return Array.isArray(v) ? v.map(String) : [];
+    return v == null ? "" : String(v);
+  };
+  const changed = [];
+  for (const k of Object.keys(labels)) {
+    if (JSON.stringify(norm(k, localMeta[k])) !== JSON.stringify(norm(k, remoteMeta ? remoteMeta[k] : undefined))) {
+      changed.push(labels[k]);
+    }
+  }
+  return changed.length ? `文首信息也有差异：${changed.join("、")}。` : "";
+}
+
+/** 弹出版本对比，返回用户选择 "overwrite" | "reload" | "copy" | "cancel" */
+async function promptPostConflict(post, errData) {
+  let fresh = null;
+  try {
+    fresh = await api("GET", `/api/post?path=${encodeURIComponent(post.path)}`);
+  } catch (err) {}
+  let when = (errData && errData.current_mtime) || 0;
+  let metaNote = "";
+  if (fresh) {
+    metaNote = postMetaDiffNote(collectPostMeta(), fresh.meta || {});
+    if (!when) when = fresh.mtime || 0;
+  }
+  return conflictChoice({
+    path: post.path,
+    localText: editorText($("post-body")),
+    remoteText: fresh ? (fresh.body ?? "") : "",
+    metaNote,
+    allowCopy: true,
+    when,
+  });
+}
+
+/** 执行用户对当前冲突的选择 */
+async function resolvePostConflict(action) {
+  const post = STATE.currentPost;
+  if (!post || !action || action === "cancel") return false;
+  if (action === "reload") {
+    try {
+      await loadPostFromServer(post.path);
+    } catch (err) {
+      toastError(err instanceof ApiError ? err.message : `载入失败：${err.message}`);
+      return false;
+    }
+    toastOk("已载入磁盘上的版本");
+    return true;
+  }
+  if (action === "copy") return savePostConflictCopy(post);
+  if (action === "overwrite") {
+    const invalid = postFormError();
+    if (invalid) {
+      toastError(invalid);
+      return false;
+    }
+    let head;
+    try {
+      head = await api("GET", `/api/post/etag?path=${encodeURIComponent(post.path)}`);
+    } catch (err) {
+      toastError(err instanceof ApiError ? err.message : `读取失败：${err.message}`);
+      return false;
+    }
+    const bodyNow = editorText($("post-body"));
+    const metaNow = collectPostMeta();
+    const sentSnapshot = postSnapshot();
+    let res;
+    try {
+      res = await api("PUT", "/api/post", {
+        path: post.path,
+        meta: metaNow,
+        body: bodyNow,
+        etag: head && head.etag,
+        force: true,
+      });
+    } catch (err) {
+      if (err instanceof ApiError && err.isConflict) {
+        markPostConflict({ etag: err.data && err.data.current_etag, mtime: err.data && err.data.current_mtime });
+        toastError("磁盘文件在我们操作期间又被修改了，请重新确认");
+        return false;
+      }
+      toastError(err instanceof ApiError ? err.message : `保存失败：${err.message}`);
+      return false;
+    }
+    post.etag = res && res.etag ? res.etag : post.etag;
+    if (res && res.mtime) post.mtime = res.mtime;
+    STATE.postSnapshot = sentSnapshot;
+    clearPostConflict();
+    clearPostDraft(post.path);
+    updatePostDirty();
+    const idx = STATE.posts.findIndex((p) => p.path === post.path);
+    if (idx >= 0) {
+      const dateStr = metaNow.date || STATE.posts[idx].date;
+      STATE.posts[idx] = {
+        ...STATE.posts[idx],
+        title: metaNow.title || STATE.posts[idx].title,
+        date: dateStr,
+        date_ts: parseDateTs(dateStr),
+        draft: !!metaNow.draft,
+        tags: metaNow.tags || [],
+        categories: metaNow.categories || [],
+        wordcount: countWords(bodyNow),
+        mtime: res && res.mtime ? res.mtime : STATE.posts[idx].mtime,
+      };
+    }
+    renderPostList();
+    toastOk(res && res.backup ? `已覆盖保存；被覆盖的磁盘版本已备份为 ${res.backup}` : "已覆盖保存");
+    return true;
+  }
+  return false;
+}
+
+/** 冲突时把当前编辑内容另存成一篇新文章，原文件保持磁盘版本 */
+async function savePostConflictCopy(post) {
+  const meta = collectPostMeta();
+  const bodyNow = editorText($("post-body"));
+  const stamp = new Date().toLocaleString("zh-CN", { hour12: false }).slice(5, 16);
+  const title = `${meta.title || "未命名"}（冲突副本 ${stamp}）`;
+  let created;
+  try {
+    created = await api("POST", "/api/post/new", {
+      title,
+      tags: meta.tags || [],
+      categories: meta.categories || [],
+      description: meta.description || "",
+      draft: !!meta.draft,
+      filename: "",
+    });
+    const fresh = await api("GET", `/api/post?path=${encodeURIComponent(created.path)}`);
+    await api("PUT", "/api/post", {
+      path: created.path,
+      meta: { ...meta, title },
+      body: bodyNow,
+      etag: fresh.etag,
+    });
+  } catch (err) {
+    toastError(err instanceof ApiError ? err.message : `另存副本失败：${err.message}`);
+    return false;
+  }
+  clearPostDraft(post.path);
+  clearPostConflict();
+  STATE.postSaveError = "";
+  STATE.postSnapshot = postSnapshot();
+  updatePostDirty();
+  toastOk(`已另存为副本：${created.path}（原文件保持磁盘版本）`);
+  await reloadPosts();
+  await openPost(created.path, { skipSave: true });
+  return true;
+}
+
+/** 冲突横幅里的「查看差异」：弹出对比并可直接处理 */
+async function showPostConflictDiff() {
+  const post = STATE.currentPost;
+  if (!post || !STATE.postConflict) {
+    toastInfo("当前没有保存冲突");
+    return;
+  }
+  const choice = await promptPostConflict(post, {
+    current_etag: STATE.postConflict.etag,
+    current_mtime: STATE.postConflict.mtime,
+  });
+  if (choice && choice !== "cancel") await resolvePostConflict(choice);
+}
+
+let postCheckBusy = false;
+
+/** 定期 / 窗口重新聚焦时探测磁盘上的文章是否被外部改动 */
+async function checkPostExternalChange(opts = {}) {
+  const post = STATE.currentPost;
+  if (!post || STATE.route !== "posts" || STATE.postConflict) return;
+  if (document.visibilityState === "hidden" && !opts.force) return;
+  if (postCheckBusy || savingPost || postSaveInFlight > 0) return;
+  const dlg = dlgEl();
+  if (dlg && dlg.open && !opts.force) return;
+  postCheckBusy = true;
+  const path = post.path;
+  try {
+    const head = await api("GET", `/api/post/etag?path=${encodeURIComponent(path)}`);
+    if (!STATE.currentPost || STATE.currentPost.path !== path) return;
+    if (STATE.postConflict || savingPost || postSaveInFlight > 0) return;
+    if (!head || !head.etag || head.etag === STATE.currentPost.etag) return;
+    if (!updatePostDirty()) {
+      await loadPostFromServer(path, { keepCursor: true });
+      toast("info", "检测到文件在外部被修改，已自动载入最新内容");
+    } else {
+      markPostConflict({ etag: head.etag, mtime: head.mtime });
+      toastError("文件已在外部被修改；自动保存已暂停，请选择覆盖磁盘或载入磁盘版本", 8000);
+    }
+  } catch (err) {
+    // 网络抖动或文件被删：不打断编辑
+  } finally {
+    postCheckBusy = false;
+  }
 }
 
 function currentPostForm() {
@@ -1128,6 +1623,7 @@ const DRAFT_MAX_AGE_MS = 7 * 86400000;
 let draftTimer = null;
 let autosaveTimer = null;
 let savingPost = false;
+let postSaveInFlight = 0;
 let postSaveChain = Promise.resolve();
 
 function draftKey(path) {
@@ -1219,8 +1715,13 @@ function saveDraftNow() {
     clearPostDraft(post.path);
     return;
   }
+  // 存在未解决冲突时记「草稿基于哪个旧版本」，回来打开时才不会误把它当普通草稿自动覆盖
+  const draftEtag = STATE.postConflict ? (STATE.postConflict.baseEtag || "") : (post.etag || "");
   const write = () =>
-    localStorage.setItem(draftKey(post.path), JSON.stringify({ ts: Date.now(), snap, form: currentPostForm() }));
+    localStorage.setItem(
+      draftKey(post.path),
+      JSON.stringify({ ts: Date.now(), snap, etag: draftEtag, form: currentPostForm() })
+    );
   try {
     write();
     prunePostDrafts(null);
@@ -1251,7 +1752,7 @@ function fmtDraftTime(ts) {
 function scheduleAutosave() {
   clearTimeout(autosaveTimer);
   autosaveTimer = null;
-  if (STATE.route !== "posts" || !STATE.currentPost) return;
+  if (STATE.route !== "posts" || !STATE.currentPost || STATE.postConflict) return;
   if (!updatePostDirty()) return;
   autosaveTimer = setTimeout(() => {
     autosaveTimer = null;
@@ -1260,7 +1761,7 @@ function scheduleAutosave() {
 }
 
 async function runAutosave() {
-  if (STATE.route !== "posts" || !STATE.currentPost) return;
+  if (STATE.route !== "posts" || !STATE.currentPost || STATE.postConflict) return;
   if (!updatePostDirty()) return;
   if (postFormError()) {
     // 标题为空时不写盘，免得把 title 写没；徽标上明确提示
@@ -1296,9 +1797,10 @@ function updatePostDirty() {
   el.dataset.state = state;
   el.className =
     "badge " + (state === "conflict" || state === "error" || state === "invalid" ? "badge-danger" : "badge-warn");
+  el.title = state === "conflict" ? "点击查看差异并处理" : "";
   el.textContent =
     state === "saving" ? "保存中…"
-      : state === "conflict" ? "保存冲突"
+      : state === "conflict" ? "保存冲突 · 点击处理"
       : state === "invalid" ? "标题为空，无法保存"
       : state === "error" ? "保存失败 · 下次编辑重试"
       : autosaveTimer ? "未保存 · 即将自动保存"
@@ -1352,10 +1854,15 @@ function collectPostMeta() {
 /** 所有保存排队执行，避免自动保存和手动保存交错写同一个文件 */
 function savePost(etagOverride, opts = {}) {
   const path = STATE.currentPost && STATE.currentPost.path;
-  const run = () => {
+  const run = async () => {
     // 排队期间已切到别的文章/删掉文章：这次保存作废，绝不写到别的文件上
     if (!path || !STATE.currentPost || STATE.currentPost.path !== path) return;
-    return savePostNow(etagOverride, opts);
+    postSaveInFlight++;
+    try {
+      await savePostNow(etagOverride, opts);
+    } finally {
+      postSaveInFlight--;
+    }
   };
   postSaveChain = postSaveChain.then(run, run);
   return postSaveChain;
@@ -1389,21 +1896,13 @@ async function savePostNow(etagOverride, opts = {}) {
     });
   } catch (err) {
     if (err instanceof ApiError && err.isConflict) {
-      if (opts.auto) {
-        // 自动保存撞上冲突：不弹窗打断输入，标出来等用户点保存处理
-        STATE.postSaveError = "conflict";
-        updatePostDirty();
-        return;
-      }
-      const overwrite = await confirmConflict(`路径：${post.path}`);
-      if (overwrite && err.data && err.data.current_etag) {
-        await savePostNow(err.data.current_etag, opts);
-      } else if (overwrite) {
-        await reloadAndSavePost(post.path, opts);
-      } else {
-        STATE.postSaveError = "conflict";
-        updatePostDirty();
-      }
+      markPostConflict({
+        etag: err.data && err.data.current_etag,
+        mtime: err.data && err.data.current_mtime,
+      });
+      if (opts.auto) return; // 自动保存撞上冲突：不弹窗打断输入，横幅提示，用户显式处理
+      const choice = await promptPostConflict(post, err.data);
+      if (choice && choice !== "cancel") await resolvePostConflict(choice);
       return;
     }
     STATE.postSaveError = "error";
@@ -1416,6 +1915,10 @@ async function savePostNow(etagOverride, opts = {}) {
   // 只把「发出去的那份」当作基准；保存期间又打的字仍算未保存
   STATE.postSnapshot = sentSnapshot;
   STATE.postSaveError = "";
+  if (STATE.postConflict) {
+    STATE.postConflict = null;
+    renderPostConflictBar();
+  }
   const draft = readPostDraft(post.path);
   if (!draft || draft.snap === sentSnapshot) clearPostDraft(post.path);
   updatePostDirty();
@@ -1439,13 +1942,6 @@ async function savePostNow(etagOverride, opts = {}) {
     };
   }
   renderPostList();
-}
-
-/** 冲突后没有 current_etag 时的兜底：重读 etag 再保存一次 */
-async function reloadAndSavePost(path, opts = {}) {
-  const fresh = await api("GET", `/api/post?path=${encodeURIComponent(path)}`);
-  STATE.currentPost.etag = fresh.etag;
-  await savePostNow(fresh.etag, opts);
 }
 
 function renderPostPreview() {
@@ -1502,6 +1998,8 @@ async function deleteCurrentPost() {
   draftTimer = null;
   STATE.currentPost = null;
   STATE.postSaveError = "";
+  STATE.postConflict = null;
+  renderPostConflictBar();
   $("post-form").hidden = true;
   $("post-empty").hidden = false;
   $("post-path").textContent = "未选择文章";
@@ -2167,12 +2665,18 @@ async function saveNotice() {
     res = await api("PUT", "/api/notice", body);
   } catch (err) {
     if (err instanceof ApiError && err.isConflict) {
-      const ok = await confirmDialog(
-        "通告已被外部修改",
-        "data/notice.toml 已被别处改过（可能在 Obsidian 或其他编辑器）。\n要用当前表单的内容覆盖吗？",
-        { okText: "覆盖", danger: true }
-      );
-      if (!ok.ok) return;
+      const choice = await conflictChoice({
+        path: "data/notice.toml",
+        localText: null,
+        remoteText: (err.data && (err.data.current_raw || err.data.current_content)) || "",
+        when: err.data && err.data.current_mtime,
+      });
+      if (choice === "reload") {
+        await loadNotice(true);
+        toastOk("已载入磁盘上的版本");
+        return;
+      }
+      if (choice !== "overwrite") return;
       delete body.etag;
       try {
         res = await api("PUT", "/api/notice", body);
@@ -2281,10 +2785,19 @@ async function saveSettings(forceEtag) {
   } catch (err) {
     $("set-status").textContent = "";
     if (err instanceof ApiError && err.isConflict) {
-      const overwrite = await confirmConflict(`路径：${CFG.path}`);
       btn.disabled = false;
+      const choice = await conflictChoice({
+        path: CFG.path,
+        localText: rawMode ? $("set-raw").value : null,
+        remoteText: (err.data && (err.data.current_raw || err.data.current_content)) || "",
+        when: err.data && err.data.current_mtime,
+      });
       // 覆盖：不带 etag 重发，改动会应用到磁盘上的最新版本
-      if (overwrite) await saveSettings(null);
+      if (choice === "overwrite") await saveSettings(null);
+      else if (choice === "reload") {
+        toastOk("已载入磁盘上的版本");
+        await loadSettings(true);
+      }
       return;
     }
     toastError(err instanceof ApiError ? err.message : `保存失败：${err.message}`);
@@ -2483,15 +2996,37 @@ async function saveFile(etagOverride, opts = {}) {
   const etag = etagOverride || file.etag;
   let res;
   try {
-    res = await api("PUT", "/api/file", { path: file.path, content: editorText($("file-content")), etag });
+    res = await api("PUT", "/api/file", {
+      path: file.path,
+      content: editorText($("file-content")),
+      etag,
+      force: !!opts.force,
+    });
   } catch (err) {
     if (err instanceof ApiError && err.isConflict) {
-      const overwrite = await confirmConflict(`路径：${file.path}`);
-      if (overwrite) {
-        if (err.data && err.data.current_etag) await saveFile(err.data.current_etag, opts);
+      const choice = await conflictChoice({
+        path: file.path,
+        localText: editorText($("file-content")),
+        remoteText: (err.data && err.data.current_content) || "",
+        when: err.data && err.data.current_mtime,
+      });
+      if (choice === "overwrite") {
+        const nextEtag = err.data && err.data.current_etag;
+        if (nextEtag) await saveFile(nextEtag, { ...opts, force: true });
         else {
           const fresh = await api("GET", `/api/file?path=${encodeURIComponent(file.path)}`);
-          await saveFile(fresh.etag, opts);
+          await saveFile(fresh.etag, { ...opts, force: true });
+        }
+      } else if (choice === "reload") {
+        try {
+          const fresh = await api("GET", `/api/file?path=${encodeURIComponent(file.path)}`);
+          STATE.currentFile = fresh;
+          editorSetText($("file-content"), fresh.content || "");
+          STATE.fileSnapshot = editorText($("file-content"));
+          updateFileDirty();
+          toastOk("已载入磁盘上的版本");
+        } catch (e2) {
+          toastError(e2 instanceof ApiError ? e2.message : `载入失败：${e2.message}`);
         }
       }
       return;
@@ -2500,9 +3035,12 @@ async function saveFile(etagOverride, opts = {}) {
     return;
   }
   file.etag = res && res.etag ? res.etag : file.etag;
+  if (res && res.mtime) file.mtime = res.mtime;
   STATE.fileSnapshot = editorText($("file-content"));
   updateFileDirty();
-  if (!opts.silent) toastOk(`已保存 ${file.path}`);
+  if (!opts.silent) {
+    toastOk(res && res.backup ? `已保存 ${file.path}（被覆盖的磁盘版本已备份为 ${res.backup}）` : `已保存 ${file.path}`);
+  }
 }
 
 async function newFileDialog() {
@@ -3210,7 +3748,10 @@ function bindEvents() {
   $("st-refresh").addEventListener("click", () =>
     guard(async () => {
       await refreshStatus();
-      loadRoute(STATE.route);
+      // 文章/文件列表有缓存：显式重读，否则删掉的外部文件会继续留在列表里
+      if (STATE.route === "posts") await reloadPosts();
+      else if (STATE.route === "files") await loadFiles(true);
+      else await loadRoute(STATE.route);
       toastOk("已刷新");
     })
   );
@@ -3243,6 +3784,13 @@ function bindEvents() {
   $("post-delete").addEventListener("click", () => guard(deleteCurrentPost));
   $("post-copy-path").addEventListener("click", () => guard(copyCurrentPath));
   $("post-upload").addEventListener("click", () => $("post-file").click());
+  $("post-dirty").addEventListener("click", () => {
+    if (STATE.postConflict) guard(showPostConflictDiff);
+  });
+  $("pc-diff").addEventListener("click", () => guard(showPostConflictDiff));
+  $("pc-reload").addEventListener("click", () => guard(() => resolvePostConflict("reload")));
+  $("pc-copy").addEventListener("click", () => guard(() => resolvePostConflict("copy")));
+  $("pc-overwrite").addEventListener("click", () => guard(() => resolvePostConflict("overwrite")));
   $("post-file").addEventListener("change", (e) => {
     guard(() => uploadFiles(e.target.files, $("post-body")));
     e.target.value = "";
@@ -3257,15 +3805,26 @@ function bindEvents() {
 
   // 切走标签页/最小化/关页面：同步写一份本机草稿，能连上后端就顺手自动保存
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState !== "hidden") return;
-    saveDraftNow();
-    if (STATE.route === "posts" && STATE.currentPost && updatePostDirty()) {
-      clearTimeout(autosaveTimer);
-      autosaveTimer = null;
-      runAutosave();
+    if (document.visibilityState === "hidden") {
+      saveDraftNow();
+      if (STATE.route === "posts" && STATE.currentPost && !STATE.postConflict && updatePostDirty()) {
+        clearTimeout(autosaveTimer);
+        autosaveTimer = null;
+        runAutosave();
+      }
+      return;
     }
+    // 切回页面：先看看磁盘上的文章有没有被外部改过
+    checkPostExternalChange();
   });
   window.addEventListener("pagehide", saveDraftNow);
+  window.addEventListener("focus", () => {
+    if (STATE.route === "posts") checkPostExternalChange();
+  });
+  // 每 5 秒轻量探测一次当前文章的 etag（只读，几乎零开销）
+  setInterval(() => {
+    if (STATE.route === "posts") checkPostExternalChange();
+  }, 5000);
 
   /* Markdown 工具栏：作用于 CodeMirror 选区 */
   $("md-toolbar").addEventListener("click", (e) => {
