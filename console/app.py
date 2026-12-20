@@ -554,7 +554,8 @@ POSTS_DIR = ROOT / "content" / "posts"
 def _post_files() -> list[Path]:
     if not POSTS_DIR.is_dir():
         return []
-    return sorted(POSTS_DIR.rglob("*.md"))
+    # _index.md 是 Hugo 的栏目元数据（section 首页），不是文章，控制台不列出/不计数
+    return sorted(p for p in POSTS_DIR.rglob("*.md") if p.name != "_index.md")
 
 
 def _post_file(rel: str) -> Path:
@@ -1260,16 +1261,19 @@ def api_status():
     ab = g.ahead_behind()
     lc = g.log_recent(1)
     title = ""
-    # Blowfish：标题在 languages.<lang>.toml；PaperMod：在根 hugo.toml
+    base_url = ""
+    # Blowfish：标题在 languages.<lang>.toml；PaperMod：都在根 hugo.toml
     for rel in (LANGUAGE_FILE, "hugo.toml"):
         try:
             _, parsed, _, _ = _config_read(rel)
         except Exception:
             continue
         t = parsed.get("title", "")
-        if isinstance(t, str) and t:
+        if isinstance(t, str) and t and not title:
             title = t
-            break
+        b = parsed.get("baseURL", "")
+        if isinstance(b, str) and b and not base_url:
+            base_url = b
     return jsonify(
         {
             "branch": g.branch(),
@@ -1281,7 +1285,7 @@ def api_status():
             "hugo": g.hugo_version(),
             "posts": len(posts),
             "drafts": drafts,
-            "site_url": SITE_URL,
+            "site_url": base_url or SITE_URL,
             "site_title": title,
             "preview": {
                 "running": PREVIEW["proc"] is not None,

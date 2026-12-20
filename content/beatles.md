@@ -7,7 +7,7 @@ tags: ["音乐", "披头士"]
 categories: ["音乐"]
 description: "中文维基百科「披頭四樂隊」条目全文"
 ShowToc: false
-hidemeta: false
+hidemeta: true
 comments: false
 url: "/music/beatles/"
 aliases: ["/beatles/"]

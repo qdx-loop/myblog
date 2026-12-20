@@ -133,6 +133,27 @@ h2 { font-size: 1.5rem; border-bottom: 1px solid var(--border); padding-bottom: 
 h3 { font-size: 1.25rem; }
 h4 { font-size: 1.1rem; }
 
+/* 正文内标题：覆盖 PaperMod .md-content 自带的 40/32/24px，
+   保证层级为「文章标题(2rem) > 正文 h1 > h2 > h3 > h4」 */
+.post-content h1, .md-content h1 {
+  font-size: 1.6rem;
+  margin: 2.2rem 0 1rem;
+}
+.post-content h2, .md-content h2 {
+  font-size: 1.35rem;
+  margin: 1.9rem 0 0.9rem;
+}
+.post-content h3, .md-content h3 {
+  font-size: 1.15rem;
+  margin: 1.5rem 0 0.7rem;
+}
+.post-content h4, .md-content h4 {
+  font-size: 1.02rem;
+  margin: 1.3rem 0 0.6rem;
+}
+.post-content h5, .md-content h5 { font-size: 0.95rem; }
+.post-content h6, .md-content h6 { font-size: 0.9rem; }
+
 /* 文章标题 */
 .post-title,
 .page-header h1 {
@@ -242,8 +263,12 @@ dd code {
   color: var(--text-primary);
 }
 
-pre {
-  background: var(--bg-code) !important;
+/* 代码块：统一深色底（与主题自带的语法高亮配色一致），
+   浅色/深色主题下文字都保持足够对比度。
+   注意选择器要压过 PaperMod 的 .md-content pre code（同权重且排在后面）。 */
+pre,
+.highlight {
+  background: var(--code-block-bg) !important;
   padding: 1.25rem;
   border-radius: 8px;
   overflow-x: auto;
@@ -251,13 +276,26 @@ pre {
   border: 1px solid var(--border);
 }
 
-pre code {
+.post-content .highlight,
+.md-content .highlight:not(table) {
+  padding: 0;
+  border: 0;
+  background: transparent !important;
+}
+
+.post-content pre code,
+.md-content pre code {
   font-family: var(--font-mono);
   font-size: 0.875rem;
   line-height: 1.6;
-  color: var(--text-primary) !important;
+  color: #e5e5e5 !important;
   background: transparent !important;
-  padding: 0;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: block !important;
+  border-radius: 0 !important;
+  word-break: normal;
+  overflow-wrap: normal;
 }
 
 .hljs {
@@ -458,6 +496,11 @@ tr:hover td {
   color: var(--text-primary) !important;
 }
 
+/* 只有「上一篇/下一篇」其中一个时占满整行，避免半边空白 */
+.paginav a:only-child {
+  width: 100%;
+}
+
 /* 亮色模式下分页导航标签文字为纯黑，确保颜色统一 */
 :root:not([data-theme="dark"]) .paginav .title {
   color: #000000 !important;
@@ -535,6 +578,16 @@ details.toc {
 
   .post-entry {
     padding: 1em !important;
+  }
+
+  /* 窄屏表格：允许中文换行、收紧内边距，避免必须横向滚动 */
+  table {
+    font-size: 0.875rem;
+  }
+  th, td {
+    padding: 0.5rem 0.6rem;
+    word-break: normal;
+    overflow-wrap: anywhere;
   }
 }
 

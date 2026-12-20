@@ -922,10 +922,7 @@ async function loadDashboard() {
   grid.appendChild(statCard("加载中", "…", { muted: true }));
 
   const st = STATE.status || (await refreshStatus());
-  const base =
-    (await api("GET", "/api/config?path=config/_default/hugo.toml").catch(() => null)) ||
-    (await api("GET", "/api/config?path=hugo.toml").catch(() => null));
-  const baseUrl = (base && base.parsed && base.parsed.baseURL) || st.site_url || "";
+  const baseUrl = st.site_url || "";
 
   clearNode(grid);
   grid.append(

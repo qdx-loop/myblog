@@ -2,9 +2,11 @@
 # 基础配置
 # ==========================================
 baseURL = 'https://lssx.de5.net/'
+defaultContentLanguage = 'zh'
 locale = 'zh-CN'
 title = 'LS - Blog'
 theme = 'PaperMod'
+hasCJKLanguage = true
 
 # ==========================================
 # 搜索功能必需配置（必须放在params之前）

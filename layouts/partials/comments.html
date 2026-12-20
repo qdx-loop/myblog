@@ -15,7 +15,10 @@
     wordLimit: {{ site.Params.waline.wordLimit | default 0 }},
     pageSize: {{ site.Params.waline.pageSize | default 10 }},
     upload: {{ site.Params.waline.upload | default true }},
-    emoji: {{ site.Params.waline.emoji | default true }},
+    {{- /* 默认的 //unpkg.com 预设会 302 跳转，跨域重定向被浏览器拦下导致表情加载失败；改用 jsDelivr 固定地址 */ -}}
+    emoji: {{ if ne site.Params.waline.emoji false }}['https://cdn.jsdelivr.net/npm/@waline/emojis@1/weibo']{{ else }}false{{ end }},
+    {{- /* 跟随站点的明暗主题（html[data-theme]），否则深色页面里评论区是一块白底 */ -}}
+    dark: 'html[data-theme="dark"]',
   });
 </script>
 {{- end }}
