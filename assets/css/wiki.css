@@ -27,7 +27,7 @@
 }
 .wiki-article a:hover { color: var(--accent-hover, var(--accent)); }
 .wiki-article a.new { color: #dc2626; }
-.wiki-article img { max-width: 100%; height: auto; border-radius: 4px; }
+.wiki-article img { max-width: 100%; height: auto; border-radius: 4px; transform: translateZ(0); backface-visibility: hidden; }
 
 /* 图片：Parsoid 用 figure + figcaption */
 .wiki-article figure {

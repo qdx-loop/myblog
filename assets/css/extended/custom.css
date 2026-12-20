@@ -969,6 +969,9 @@ hr {
   margin: 1.5em 0;
   border: 1px solid var(--glass-border);
   box-shadow: 0 24px 50px -32px rgba(12, 22, 40, 0.55);
+  /* 独立合成层：避免 WebKit 在玻璃面板内延迟绘制图片 */
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 
 /* 表格 */

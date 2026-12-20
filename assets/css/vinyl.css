@@ -122,7 +122,15 @@ body:has(.vinyl) .main { max-width: 1240px; }
   box-shadow: -4px 0 10px -6px rgba(0, 0, 0, .9), 0 12px 20px -14px #000, inset 0 0 0 1px rgba(255, 255, 255, .08);
   position: relative;
 }
-.bin-sleeve img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bin-sleeve img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  /* 独立合成层：WebKit 下横向滚动容器里的懒加载封面会被推迟绘制 */
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
 .bin-record.is-playing .bin-sleeve { box-shadow: 0 0 0 2px var(--v-accent), 0 12px 22px -14px #000; }
 .bin-record.is-playing .bin-meta b { color: var(--v-accent); }
 
@@ -184,7 +192,7 @@ body:has(.vinyl) .main { max-width: 1240px; }
 @keyframes vinyl-spin { to { transform: rotate(360deg); } }
 .record-grooves { position: absolute; inset: 0; border-radius: 50%;
   background: repeating-radial-gradient(circle at 50% 50%, rgba(255,255,255,.05) 0 1px, transparent 1px 3px); pointer-events: none; }
-.record-label { position: relative; width: 42%; aspect-ratio: 1; border-radius: 50%; object-fit: cover; border: 1px solid rgba(255,255,255,.2); cursor: pointer; }
+.record-label { position: relative; width: 42%; aspect-ratio: 1; border-radius: 50%; object-fit: cover; border: 1px solid rgba(255,255,255,.2); cursor: pointer; transform: translateZ(0); }
 .record-label:hover { box-shadow: 0 0 0 3px rgba(245,158,11,.5); }
 .record-hole { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #000; box-shadow: 0 0 0 1px rgba(255,255,255,.3); pointer-events: none; }
 .tonearm {
@@ -274,7 +282,7 @@ body:has(.vinyl) .main { max-width: 1240px; }
 }
 .playlist.is-open { opacity: 1; pointer-events: auto; transform: none; visibility: visible; }
 .playlist-head { display: flex; gap: .7rem; align-items: center; padding: .8rem; border-bottom: 1px solid var(--v-line); }
-.playlist-head img { width: 46px; height: 46px; border-radius: 12px; object-fit: cover; box-shadow: 0 10px 22px -14px rgba(0, 0, 0, .6); }
+.playlist-head img { width: 46px; height: 46px; border-radius: 12px; object-fit: cover; box-shadow: 0 10px 22px -14px rgba(0, 0, 0, .6); transform: translateZ(0); }
 .pl-meta { flex: 1; min-width: 0; }
 .pl-meta strong { display: block; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pl-meta small { display: block; font-size: .75rem; color: var(--v-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

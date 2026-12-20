@@ -104,6 +104,9 @@
   border-radius: 14px;
   box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .22);
   cursor: pointer;
+  /* 独立合成层：Safari/WebKit 在 backdrop-filter 卡片里会推迟绘制图片，这里强制立绘 */
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 .status-vinyl {
   position: absolute;
