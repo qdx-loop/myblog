@@ -22,6 +22,10 @@ assets/css/vinyl.css      音乐页：唱片架 + 播放器 + 歌词样式
 layouts/partials/status-hero.html   首页「状态」卡片（专辑封面背景 + 单曲）
 assets/css/status-hero.css          首页「状态」：毛玻璃云母样式
 assets/js/status-hero.js            首页「状态」：播放与进度
+assets/css/extended/custom.css      全站「云母 + 液态玻璃」主题（顶栏/卡片/文章/评论/归档/搜索等）
+assets/css/wiki.css / wiki-toc.css  维基条目页与目录（玻璃卡片版本）
+layouts/404.html                    404 页面（玻璃卡片 + 回到首页）
+layouts/partials/comments.html      Waline 评论（只显示昵称输入框）
 data/albums.yaml          专辑与曲目数据（脚本生成）
 data/status.yaml          首页「状态」：专辑/曲目/简介
 data/notice.toml          全站通告开关
@@ -41,9 +45,18 @@ hugo server -D          # 预览 http://localhost:1313
 bash console/run.sh     # 控制台 http://127.0.0.1:8787
 ```
 
+## 视觉风格与评论
+
+全站统一为「云母（Mica）+ 液态玻璃（Liquid Glass）」：
+
+- 底色是一层柔和的多色环境光 + 细颗粒；面板是半透明玻璃（模糊、高光边、细描边），悬浮胶囊顶栏、胶囊导航与按钮。
+- 亮/暗两套令牌都在 `assets/css/extended/custom.css` 顶部定义；首页继续用专辑封面作为云母背景层（`status-hero.css`）。
+- 正文阅读区保持高对比度：深色玻璃代码块、玻璃引用块、圆角表格与标签胶囊。
+- 评论（Waline）只保留**昵称**一个输入框：`hugo.toml` 里 `params.waline.meta = ["nick"]`、`requiredMeta = ["nick"]`，同时样式里兜底隐藏邮箱/网址输入项；上传与表情仍可用，评论数据仍存原有 Waline 服务。
+
 ## 音乐页（/music/）
 
-音乐页做成唱片店货架：专辑封面一张张立着（略微倾斜、边缘互相压住），左右可拖动翻看；点一张即开始播放，底部播放条显示旋转的小唱片与唱臂，点 ☰ 看曲目列表，点「词」看歌词。
+音乐页做成唱片店货架：专辑封面一张张立着（略微倾斜、边缘互相压住），左右可拖动翻看；点一张即开始播放，底部是悬浮的液态玻璃播放条（旋转小唱片与唱臂），点 ☰ 看曲目列表，点「词」看歌词（曲目列表与歌词面板同样是玻璃浮层）。
 
 - 数据：`data/albums.yaml`（7 张披头士专辑 / 116 首），由 `tools/build_music.py` 生成
 - 整轨专辑会按 iTunes 曲目表自动切分成单曲（`MUSIC_SPLIT=0` 可关闭）

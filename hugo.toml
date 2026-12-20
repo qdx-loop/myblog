@@ -59,9 +59,9 @@ hasCJKLanguage = true
     placeholder = "欢迎评论~"
     # 登录方式：enable(允许登录)|disable(禁用登录)|force(强制登录)
     login = "disable"
-    # 必填项：["nick"] 表示只需要昵称（用户名）
-    #        ["nick", "mail"] 表示需要昵称和邮箱
-    requiredMeta = ["none"]
+    # 只显示昵称一个输入框（meta 控制显示哪些字段，requiredMeta 控制必填）
+    meta = ["nick"]
+    requiredMeta = ["nick"]
     wordLimit = 0
     pageSize = 10
     upload = true

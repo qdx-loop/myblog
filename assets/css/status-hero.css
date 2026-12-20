@@ -45,54 +45,6 @@
 }
 :root[data-theme="dark"] .status-bg-grain { opacity: .38; }
 
-/* ---------- 玻璃化周边（仅在首页状态存在时生效） ---------- */
-body:has(.status-hero) {
-  background: var(--bg-primary);
-}
-body:has(.status-hero) .header {
-  background: color-mix(in srgb, var(--bg-primary) 34%, transparent);
-  backdrop-filter: blur(22px) saturate(170%);
-  -webkit-backdrop-filter: blur(22px) saturate(170%);
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
-}
-:root body:has(.status-hero) .header-nav {
-  background: transparent !important;
-  border-bottom: 0 !important;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-body:has(.status-hero) .main {
-  max-width: 980px;
-}
-/* 首页有状态卡片时，压缩顶部的 LS 欢迎区，让卡片尽量在第一屏内 */
-body:has(.status-hero) .home-info {
-  margin: .3rem 0 .5rem !important;
-  padding: 0 !important;
-  min-height: 0 !important;
-}
-body:has(.status-hero) .home-info .entry-header h1 {
-  font-size: 4.2rem !important;
-}
-body:has(.status-hero) .home-info .entry-content {
-  margin-top: .25rem !important;
-}
-body:has(.status-hero) .post-entry {
-  background: color-mix(in srgb, var(--bg-secondary) 58%, transparent) !important;
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  border-color: color-mix(in srgb, var(--border) 60%, transparent) !important;
-  border-radius: 18px !important;
-  box-shadow: 0 18px 44px -30px rgba(20, 30, 50, .38), inset 0 1px 0 rgba(255, 255, 255, .5) !important;
-}
-:root[data-theme="dark"] body:has(.status-hero) .post-entry {
-  background: color-mix(in srgb, var(--bg-secondary) 52%, transparent) !important;
-  border-color: color-mix(in srgb, var(--border) 75%, transparent) !important;
-  box-shadow: 0 18px 44px -28px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .06) !important;
-}
-body:has(.status-hero) .footer {
-  border-top-color: color-mix(in srgb, var(--border) 45%, transparent);
-}
-
 /* ---------- 状态卡片 ---------- */
 .status-hero {
   position: relative;
@@ -100,9 +52,9 @@ body:has(.status-hero) .footer {
   grid-template-columns: minmax(180px, 236px) minmax(0, 1fr);
   gap: clamp(1.4rem, 3.6vw, 2.8rem);
   align-items: center;
-  margin: .8rem 0 2.4rem;
-  padding: clamp(1.1rem, 2.3vw, 1.7rem);
-  border-radius: 26px;
+  margin: .6rem 0 2.2rem;
+  padding: clamp(1.15rem, 2.4vw, 1.8rem);
+  border-radius: 28px;
   background: linear-gradient(135deg, rgba(255, 255, 255, .66), rgba(255, 255, 255, .34));
   border: 1px solid rgba(255, 255, 255, .78);
   box-shadow:
@@ -256,15 +208,15 @@ body:has(.status-hero) .footer {
   flex: 0 0 auto;
   display: grid;
   place-items: center;
-  border: 0;
+  border: 1px solid color-mix(in srgb, var(--accent) 70%, #7c4a03);
   border-radius: 50%;
-  background: var(--accent);
-  color: #17130a;
+  background: linear-gradient(180deg, #fbbf24, var(--accent));
+  color: #1d1606;
   cursor: pointer;
-  box-shadow: 0 12px 24px -10px rgba(245, 158, 11, .85);
-  transition: transform .12s ease, background .15s ease;
+  box-shadow: 0 14px 28px -12px rgba(245, 158, 11, .9), inset 0 1px 0 rgba(255, 255, 255, .55);
+  transition: transform .12s ease, filter .15s ease;
 }
-.status-play:hover { background: #fbbf24; transform: scale(1.04); }
+.status-play:hover { filter: brightness(1.06); transform: scale(1.04); }
 .status-play:active { transform: scale(.96); }
 .status-play:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .status-play svg { width: 20px; height: 20px; fill: currentColor; display: block; }
@@ -309,21 +261,39 @@ body:has(.status-hero) .footer {
   color: var(--text-muted);
 }
 .status-link {
-  font-size: .82rem;
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 14px;
+  font-size: .8rem;
+  font-weight: 500;
   color: var(--text-secondary);
   text-decoration: none;
-  border-bottom: 1px solid currentColor;
-  padding-bottom: 2px;
   white-space: nowrap;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--glass-bg-strong) 70%, transparent);
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, .5));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  transition: border-color .2s ease, color .2s ease, transform .2s ease;
 }
-.status-link:hover { color: var(--accent); text-decoration: none; }
+.status-link:hover {
+  color: var(--accent-ink, var(--accent));
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--glass-border, #fff));
+  transform: translateY(-1px);
+  text-decoration: none;
+}
 
 /* ---------- 歌词 ---------- */
 .status-lyrics {
   margin-top: 1.1rem;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--bg-secondary) 44%, transparent);
-  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--glass-soft, rgba(255, 255, 255, .3)) 70%, transparent);
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, .55));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
   overflow: hidden;
 }
 :root[data-theme="dark"] .status-lyrics {
@@ -390,8 +360,8 @@ body:has(.status-hero) .footer {
 }
 .status-lyrics.no-zh .status-ly-zh { display: none; }
 .status-ly-line:not(.is-current) { opacity: .72; }
-.status-ly-line.is-current .status-ly-en { color: var(--accent); }
-.status-ly-line.is-current .status-ly-zh { color: color-mix(in srgb, var(--accent) 60%, var(--text-primary)); }
+.status-ly-line.is-current .status-ly-en { color: var(--accent-ink, var(--accent)); }
+.status-ly-line.is-current .status-ly-zh { color: color-mix(in srgb, var(--accent-ink, var(--accent)) 72%, var(--text-primary)); }
 .status-ly-empty {
   margin: 0;
   padding: 1rem 0;
@@ -415,6 +385,8 @@ body:has(.status-hero) .footer {
   .status-title { font-size: 1.9rem !important; }
   body:has(.status-hero) .home-info .entry-header h1 { font-size: 3.4rem !important; }
   .status-link { margin-left: auto; }
+  body:has(.status-hero) .main { max-width: 980px; }
+  .status-hero { margin-top: .4rem; }
   .status-ly-body { max-height: 160px; }
 }
 @media (prefers-reduced-motion: reduce) {
