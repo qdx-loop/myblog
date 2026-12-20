@@ -24,6 +24,7 @@
   {{- $trackLyr = index $lyr.tracks $idx -}}
 {{- end -}}
 {{- $css := resources.Get "css/status-hero.css" | minify | fingerprint "sha256" -}}
+<link rel="preload" as="image" href="{{ $card }}" fetchpriority="high">
 <link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">
 
 <div class="status-bg" aria-hidden="true">
@@ -35,7 +36,7 @@
 <section class="status-hero" id="statusHero" aria-labelledby="statusTitle" data-src="{{ $track.src }}">
   <div class="status-art">
     <div class="status-vinyl" aria-hidden="true"><i></i></div>
-    <img class="status-cover" src="{{ $card }}" alt="{{ $album.title }} 封面" width="480" height="480" fetchpriority="high">
+    <img class="status-cover" src="{{ $card }}" alt="{{ $album.title }} 封面" width="480" height="480" decoding="sync" fetchpriority="high">
   </div>
   <div class="status-info">
     <p class="status-eyebrow"><span class="status-dot" aria-hidden="true"></span>{{ $st.label | default "此刻状态" }}</p>
