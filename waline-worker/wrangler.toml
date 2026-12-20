@@ -1,0 +1,21 @@
+name = "myblog-waline"
+main = "src/index.ts"
+compatibility_date = "2026-09-30"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "myblog-waline"
+database_id = "d2a4d6ac-a15a-4dc7-8453-a1f65b00dc0c"
+migrations_dir = "migrations"
+
+[vars]
+SITE_NAME = "LS - Blog"
+SITE_URL = "https://lssx.de5.net"
+
+[[routes]]
+pattern = "waline.lssx.de5.net"
+custom_domain = true
+
+[observability]
+enabled = true

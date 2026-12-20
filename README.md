@@ -34,6 +34,7 @@ static/covers/<id>.jpg    专辑封面
 static/lyrics/<id>.json   每张专辑的歌词（原文 + 中文翻译 + 时间戳）
 hugo.toml                 站点配置（含 menu、params、favicon）
 console/                  本地控制台（文章/设置/文件/预览/发布/Git）
+waline-worker/            Waline 服务（Cloudflare Workers + D1）
 tools/build_music.py      扫描本地音乐库 → 转码 + 封面 + 生成 albums.yaml
 tools/fetch_lyrics.py     抓取歌词（网易云，原文 + 中文翻译）
 ```
@@ -52,7 +53,25 @@ bash console/run.sh     # 控制台 http://127.0.0.1:8787
 - 底色是一层柔和的多色环境光 + 细颗粒；面板是半透明玻璃（模糊、高光边、细描边），悬浮胶囊顶栏、胶囊导航与按钮。
 - 亮/暗两套令牌都在 `assets/css/extended/custom.css` 顶部定义；首页继续用专辑封面作为云母背景层（`status-hero.css`）。
 - 正文阅读区保持高对比度：深色玻璃代码块、玻璃引用块、圆角表格与标签胶囊。
-- 评论（Waline）只保留**昵称**一个输入框：`hugo.toml` 里 `params.waline.meta = ["nick"]`、`requiredMeta = ["nick"]`，同时样式里兜底隐藏邮箱/网址输入项；上传与表情仍可用，评论数据仍存原有 Waline 服务。
+- 评论（Waline）只保留**昵称**一个输入框：`hugo.toml` 里 `params.waline.meta = ["nick"]`、`requiredMeta = ["nick"]`，同时样式里兜底隐藏邮箱/网址输入项；上传与表情仍可用。
+
+## 评论服务（Waline on Cloudflare）
+
+评论后端从 Netlify 迁移到 Cloudflare Workers + D1：
+
+- 地址：`https://waline.lssx.de5.net`（自定义域，绑定在 Worker `myblog-waline` 上）
+- 管理后台：<https://waline.lssx.de5.net/ui/>（管理员账号 `qdx19qdx@126.com`，密码保存在本机 `/home/qdx/waline-cf/.admin_pass`，未入库）
+- 数据库：D1 `myblog-waline`（APAC），表结构在 `waline-worker/migrations/`
+- Worker 源码：`waline-worker/`（`wrangler.toml` 里的 `database_id` 为生产库）
+
+重新部署（需要 Cloudflare 登录，`wrangler login`）：
+
+```sh
+cd waline-worker && npm install
+npx wrangler d1 migrations apply DB --remote   # 有迁移时
+npx wrangler secret put JWT_TOKEN              # 首次或轮换密钥
+npx wrangler deploy
+```
 
 ## 音乐页（/music/）
 
@@ -101,3 +120,4 @@ bash deploy.sh          # 构建校验 → 提交 → SSH:443 推送
 ```
 
 推送到 `master` 后 Cloudflare Pages 自动构建；`deploy.sh` 与控制台都走 SSH:443，不会弹凭据框。
+Waline Worker 与博客分开发布：改 `waline-worker/` 后在 `waline-worker/` 里执行 `npx wrangler deploy`。
