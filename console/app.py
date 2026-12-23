@@ -790,6 +790,165 @@ def api_meta():
 
 
 # ---------------------------------------------------------------------------
+# 片语：不是正式文章，只是 content/fragments/ 下的几句话
+# ---------------------------------------------------------------------------
+FRAGMENTS_DIR = ROOT / "content" / "fragments"
+FRAGMENT_MAX_CHARS = 5000
+
+
+def _fragment_files() -> list[Path]:
+    if not FRAGMENTS_DIR.is_dir():
+        return []
+    return sorted(p for p in FRAGMENTS_DIR.glob("*.md") if p.name != "_index.md")
+
+
+def _fragment_file(rel: str) -> Path:
+    """片语接口只允许 content/fragments 下的 .md 文件（不含 _index.md）。"""
+    p = resolve(rel)
+    if (
+        not p.is_relative_to(FRAGMENTS_DIR)
+        or p.suffix.lower() != ".md"
+        or p.name == "_index.md"
+    ):
+        raise BadPath("只能操作 content/fragments 下的片语 .md 文件")
+    return p
+
+
+def _fragment_date(raw) -> str:
+    """规范化为带时区的 ISO 字符串；留空用当前时间。"""
+    s = str(raw or "").strip()
+    if not s:
+        return datetime.now().astimezone().isoformat(timespec="seconds")
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(s)
+    except ValueError:
+        raise ApiError("日期格式不正确（示例：2026-12-23T22:10:00+08:00）")
+    if dt.tzinfo is None:
+        dt = dt.astimezone()
+    return dt.isoformat(timespec="seconds")
+
+
+def _fragment_title(text: str) -> str:
+    """取第一行做页面标题（浏览器标签 / RSS 用），去掉 Markdown 记号。"""
+    line = ""
+    for raw in text.splitlines():
+        cand = raw.strip()
+        if cand:
+            line = cand
+            break
+    line = re.sub(r"[#>*_`~\[\]()!|]+", " ", line)
+    line = re.sub(r"\s+", " ", line).strip()
+    if len(line) > 36:
+        line = line[:36].rstrip() + "…"
+    return line or "片语"
+
+
+def _fragment_text(raw) -> str:
+    text = str(raw or "").strip()
+    if not text:
+        raise ApiError("片语内容不能为空")
+    if len(text) > FRAGMENT_MAX_CHARS:
+        raise ApiError(f"片语最多 {FRAGMENT_MAX_CHARS} 字（当前 {len(text)} 字）")
+    return text
+
+
+def _fragment_payload(text: str, date: str) -> bytes:
+    meta = {"title": _fragment_title(text), "date": date}
+    return fm.emit(meta, text).encode("utf-8")
+
+
+@app.get("/api/fragments")
+def api_fragments():
+    out = []
+    for p in _fragment_files():
+        rel = rel_of(p)
+        try:
+            raw = p.read_bytes()
+            st = p.stat()
+        except OSError:
+            continue
+        text = raw.decode("utf-8", errors="replace")
+        meta, body, _ = fm.parse(text)
+        date = str(meta.get("date") or "")
+        out.append(
+            {
+                "path": rel,
+                "title": str(meta.get("title") or ""),
+                "date": date,
+                "date_ts": _date_ts(date),
+                "text": body.strip("\n"),
+                "etag": etag_of(raw),
+                "mtime": int(st.st_mtime),
+            }
+        )
+    out.sort(key=lambda i: (i["date_ts"], i["mtime"]), reverse=True)
+    return jsonify(out)
+
+
+@app.post("/api/fragments")
+def api_fragment_new():
+    body = _json()
+    text = _fragment_text(body.get("text"))
+    date = _fragment_date(body.get("date"))
+    FRAGMENTS_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        dt = datetime.fromisoformat(date).astimezone()
+    except ValueError:
+        dt = datetime.now()
+    base = dt.strftime("%Y%m%d-%H%M%S")
+    target = FRAGMENTS_DIR / f"{base}.md"
+    n = 2
+    while target.exists():
+        target = FRAGMENTS_DIR / f"{base}-{n}.md"
+        n += 1
+    data = _fragment_payload(text, date)
+    atomic_write(target, data)
+    return jsonify(
+        {
+            "ok": True,
+            "path": rel_of(target),
+            "date": date,
+            "etag": etag_of(data),
+            "mtime": int(target.stat().st_mtime),
+        }
+    )
+
+
+@app.put("/api/fragments")
+def api_fragment_put():
+    body = _json()
+    rel = body.get("path", "")
+    p = _fragment_file(rel)
+    if not p.is_file():
+        raise ApiError("片语不存在", 404)
+    current = p.read_bytes()
+    want = body.get("etag")
+    if want is not None and want != etag_of(current):
+        raise Conflict(
+            etag_of(current),
+            current.decode("utf-8", errors="replace"),
+            int(p.stat().st_mtime),
+        )
+    text = _fragment_text(body.get("text"))
+    date = _fragment_date(body.get("date"))
+    data = _fragment_payload(text, date)
+    backup = _overwrite_backup(rel, current) if body.get("force") is True else None
+    atomic_write(p, data)
+    return jsonify(
+        {
+            "ok": True,
+            "path": rel,
+            "date": date,
+            "etag": etag_of(data),
+            "mtime": int(p.stat().st_mtime),
+            "backup": backup,
+        }
+    )
+
+
+# ---------------------------------------------------------------------------
 # 步骤 4 — 图片上传
 # ---------------------------------------------------------------------------
 _SAFE_NAME = re.compile(r"[^A-Za-z0-9._\u4e00-\u9fff-]")

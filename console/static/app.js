@@ -899,7 +899,7 @@ function renderMarkdown(src) {
 /* ------------------------------------------------------------
    6. 路由
    ------------------------------------------------------------ */
-const ROUTES = ["dashboard", "posts", "settings", "files", "preview", "publish", "git"];
+const ROUTES = ["dashboard", "posts", "fragments", "settings", "files", "preview", "publish", "git"];
 const STATE = {
   route: "dashboard",
   status: null,
@@ -912,6 +912,10 @@ const STATE = {
   currentPost: null,
   postSnapshot: "",
   postConflict: null,
+  fragments: [],
+  fragmentsLoaded: false,
+  fragEditing: null,
+  fragSnapshot: "",
   currentFile: null,
   fileSnapshot: "",
   job: null,
@@ -947,6 +951,15 @@ async function flushPendingEdits() {
     if (STATE.route === "files" && STATE.currentFile && !STATE.currentFile.binary && updateFileDirty()) {
       await saveFile(undefined, { silent: true });
       if (updateFileDirty()) return false;
+    }
+    if (STATE.route === "fragments" && fragComposerDirty()) {
+      const res = await confirmDialog(
+        "片语还没发布",
+        "编辑框里的片语还没发布，离开后内容会丢失。",
+        { okText: "放弃并离开", cancelText: "继续编辑", danger: true }
+      );
+      if (!res.ok) return false;
+      closeFragmentComposer();
     }
   } catch (err) {
     toastError(err instanceof ApiError ? err.message : `保存失败：${err.message}`);
@@ -993,6 +1006,7 @@ async function applyRoute() {
 function loadRoute(route) {
   if (route === "dashboard") return loadDashboard();
   if (route === "posts") return loadPosts();
+  if (route === "fragments") return loadFragments();
   if (route === "settings") return loadSettings();
   if (route === "files") return loadFiles();
   if (route === "preview") return loadPreview();
@@ -2051,6 +2065,188 @@ async function copyCurrentPath() {
   const ok = await copyText(post.path);
   if (ok) toastOk(`已复制路径：${post.path}`);
   else toastError("复制失败，请手动选择路径文本");
+}
+
+/* ------------------------------------------------------------
+   9b. 片语（content/fragments/*.md）
+   ------------------------------------------------------------ */
+async function loadFragments(force) {
+  if (!STATE.fragmentsLoaded || force) {
+    const list = await api("GET", "/api/fragments");
+    STATE.fragments = Array.isArray(list) ? list : [];
+    STATE.fragmentsLoaded = true;
+  }
+  renderFragments();
+}
+
+function fragSiteHref(path) {
+  const base = String(STATE.siteUrl || "").replace(/\/+$/, "");
+  const slug = String(path || "").split("/").pop().replace(/\.md$/i, "");
+  if (!base || !slug) return "";
+  return `${base}/fragments/${encodeURIComponent(slug)}/`;
+}
+
+function renderFragments() {
+  const host = $("fr-list");
+  clearNode(host);
+  const list = STATE.fragments;
+  if (!list.length) {
+    const empty = make("div", "fr-empty", "还没有片语。点「新建片语」写第一句吧。");
+    host.appendChild(empty);
+    $("fr-count").textContent = "共 0 条片语";
+    return;
+  }
+  for (const f of list) {
+    const item = make("article", "fr-item");
+    if (STATE.fragEditing && STATE.fragEditing.path === f.path) item.classList.add("is-editing");
+    const head = make("header", "fr-item-head");
+    head.appendChild(make("span", "fr-item-time", formatTime(f.date_ts)));
+    head.appendChild(make("span", "fr-item-path", f.path));
+    const actions = make("div", "fr-item-actions");
+    const href = fragSiteHref(f.path);
+    if (href) {
+      const view = make("a", "btn btn-sm btn-ghost", "查看");
+      view.href = href;
+      view.target = "_blank";
+      view.rel = "noopener";
+      actions.appendChild(view);
+    }
+    const edit = make("button", "btn btn-sm btn-ghost", "编辑");
+    edit.type = "button";
+    edit.addEventListener("click", () => guard(() => promptOpenFragment(f)));
+    actions.appendChild(edit);
+    const del = make("button", "btn btn-sm btn-ghost", "删除");
+    del.type = "button";
+    del.addEventListener("click", () => guard(() => deleteFragment(f)));
+    actions.appendChild(del);
+    head.appendChild(actions);
+    item.appendChild(head);
+    item.appendChild(make("div", "fr-item-body", f.text || ""));
+    host.appendChild(item);
+  }
+  $("fr-count").textContent = `共 ${list.length} 条片语`;
+}
+
+function fragFormValues() {
+  return { text: $("fr-text").value, date: $("fr-date").value };
+}
+
+function fragFormSnapshot() {
+  const v = fragFormValues();
+  return v.text + "\u0001" + v.date;
+}
+
+function fragComposerDirty() {
+  if ($("fr-composer").hidden) return false;
+  return fragFormSnapshot() !== STATE.fragSnapshot;
+}
+
+async function promptOpenFragment(frag) {
+  if (fragComposerDirty()) {
+    const res = await confirmDialog(
+      "放弃当前编辑？",
+      "编辑框里的片语还没发布，继续会覆盖它。",
+      { okText: "放弃并继续", cancelText: "取消", danger: true }
+    );
+    if (!res.ok) return;
+  }
+  openFragmentComposer(frag);
+}
+
+function openFragmentComposer(frag) {
+  const isEdit = !!(frag && frag.path);
+  STATE.fragEditing = isEdit ? { ...frag } : null;
+  $("fr-composer").hidden = false;
+  $("fr-composer-title").textContent = isEdit ? "编辑片语" : "新建片语";
+  $("fr-composer-badge").hidden = !isEdit;
+  $("fr-submit").textContent = isEdit ? "保存修改" : "发布";
+  $("fr-text").value = isEdit ? frag.text || "" : "";
+  $("fr-date").value = isEdit ? toLocalInput(frag.date) : "";
+  STATE.fragSnapshot = fragFormSnapshot();
+  renderFragments();
+  $("fr-composer").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  $("fr-text").focus();
+}
+
+function closeFragmentComposer() {
+  STATE.fragEditing = null;
+  STATE.fragSnapshot = "";
+  $("fr-composer").hidden = true;
+  $("fr-text").value = "";
+  $("fr-date").value = "";
+  renderFragments();
+}
+
+let savingFragment = false;
+
+async function submitFragment() {
+  if (savingFragment) return;
+  const text = $("fr-text").value.trim();
+  if (!text) {
+    toastError("片语内容不能为空");
+    $("fr-text").focus();
+    return;
+  }
+  if (text.length > 5000) {
+    toastError(`片语最多 5000 字（当前 ${text.length} 字）`);
+    return;
+  }
+  const dateRaw = $("fr-date").value;
+  const editing = STATE.fragEditing;
+  const payload = { text };
+  if (dateRaw) payload.date = fromLocalInput(dateRaw);
+
+  savingFragment = true;
+  $("fr-submit").disabled = true;
+  try {
+    if (editing && editing.path) {
+      payload.path = editing.path;
+      payload.etag = editing.etag;
+      if (!payload.date) payload.date = editing.date || "";
+      let res;
+      try {
+        res = await api("PUT", "/api/fragments", payload);
+      } catch (err) {
+        if (!(err instanceof ApiError && err.isConflict)) throw err;
+        const c = await confirmDialog(
+          "片语文件已在外部被修改",
+          `${editing.path} 在磁盘上被改动过。覆盖磁盘上的版本吗？\n（取消会保留编辑框里的内容）`,
+          { okText: "覆盖磁盘", cancelText: "取消", danger: true }
+        );
+        if (!c.ok) return;
+        res = await api("PUT", "/api/fragments", {
+          ...payload,
+          force: true,
+          etag: err.data.current_etag,
+        });
+      }
+      toastOk(`已保存片语${res && res.backup ? "（已备份原文件）" : ""}`);
+    } else {
+      const res = await api("POST", "/api/fragments", payload);
+      toastOk(`已发布片语：${res && res.path ? res.path : ""}`);
+    }
+    closeFragmentComposer();
+    await loadFragments(true);
+  } finally {
+    savingFragment = false;
+    $("fr-submit").disabled = false;
+  }
+}
+
+async function deleteFragment(frag) {
+  if (!frag || !frag.path) return;
+  const flat = String(frag.text || "").replace(/\s+/g, " ").trim();
+  const preview = flat.slice(0, 48) + (flat.length > 48 ? "…" : "");
+  const res = await confirmDialog(
+    "删除片语",
+    `确定删除这条片语吗？\n「${preview}」\n文件会移入回收站，不会永久删除。`,
+    { okText: "删除", danger: true }
+  );
+  if (!res.ok) return;
+  const out = await api("POST", "/api/file/delete", { path: frag.path });
+  toastOk(`已移入回收站：${(out && out.trashed) || frag.path}`);
+  if (STATE.fragEditing && STATE.fragEditing.path === frag.path) closeFragmentComposer();
+  await loadFragments(true);
 }
 
 /* ------------------------------------------------------------
@@ -3750,6 +3946,7 @@ function bindEvents() {
       await refreshStatus();
       // 文章/文件列表有缓存：显式重读，否则删掉的外部文件会继续留在列表里
       if (STATE.route === "posts") await reloadPosts();
+      else if (STATE.route === "fragments") await loadFragments(true);
       else if (STATE.route === "files") await loadFiles(true);
       else await loadRoute(STATE.route);
       toastOk("已刷新");
@@ -3837,6 +4034,17 @@ function bindEvents() {
   /* 图片拖放：CM 未加载时兜底到 textarea（加载后由包装元素接管） */
   bindPostDropTarget(body);
 
+  /* --- 片语 --- */
+  $("fr-new").addEventListener("click", () => guard(() => promptOpenFragment(null)));
+  $("fr-cancel").addEventListener("click", () => closeFragmentComposer());
+  $("fr-submit").addEventListener("click", () => guard(submitFragment));
+  $("fr-text").addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      e.preventDefault();
+      guard(submitFragment);
+    }
+  });
+
   /* --- 设置 --- */
   $("set-mode-form").addEventListener("click", () => setSettingsMode("form"));
   $("set-mode-raw").addEventListener("click", () => {
@@ -3909,6 +4117,9 @@ function bindEvents() {
       } else if (STATE.route === "files" && STATE.currentFile) {
         e.preventDefault();
         guard(() => saveFile());
+      } else if (STATE.route === "fragments" && !$("fr-composer").hidden) {
+        e.preventDefault();
+        guard(submitFragment);
       } else if (STATE.route === "settings") {
         e.preventDefault();
         guard(() => saveSettings());
@@ -3918,7 +4129,8 @@ function bindEvents() {
 
   window.addEventListener("beforeunload", (e) => {
     const cfgDirty = STATE.route === "settings" && updateConfigDirty();
-    if (updatePostDirty() || updateFileDirty() || cfgDirty) {
+    const fragDirty = STATE.route === "fragments" && fragComposerDirty();
+    if (updatePostDirty() || updateFileDirty() || cfgDirty || fragDirty) {
       e.preventDefault();
       e.returnValue = "";
     }
