@@ -1,0 +1,19 @@
+{{- define "main" }}
+{{- $css := resources.Get "css/community.css" | minify | fingerprint "sha256" }}
+<link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">
+
+<article class="post-single guestbook-single">
+  <header class="gb-head">
+    <nav class="frag-crumbs" aria-label="位置">
+      <a href="/interact/">← 全部互动</a>
+    </nav>
+    <p class="frag-eyebrow">GUESTBOOK</p>
+    <h1 class="post-title">写留言</h1>
+    <p class="gb-sub">想说什么都可以，留个名字就好；也可以只浏览大家的留言。</p>
+  </header>
+  {{- with .Content }}
+  <div class="post-content md-content gb-intro">{{ . }}</div>
+  {{- end }}
+  {{ partial "comments.html" . }}
+</article>
+{{- end }}

@@ -1,0 +1,53 @@
+{{- define "main" }}
+{{- $css := resources.Get "css/community.css" | minify | fingerprint "sha256" }}
+<link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">
+
+{{- $frags := .RegularPages.ByDate.Reverse }}
+<div class="fragments-page" id="fragmentsApp" data-server="{{ site.Params.waline.serverURL }}">
+  <header class="frag-head">
+    <div class="frag-head-row">
+      <div class="frag-head-text">
+        <p class="frag-eyebrow">FRAGMENTS</p>
+        <h1>片语</h1>
+        <p class="frag-sub">不是正式文章，只是简短的几句话。</p>
+      </div>
+      <a class="frag-pill" href="/interact/">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-8.6 8.3 8.8 8.8 0 0 1-3.9-.9L3 20.5l1.7-4.9a8.2 8.2 0 0 1-1.2-4.3A8.4 8.4 0 0 1 12.1 3 8.4 8.4 0 0 1 21 11.5z"/></svg>
+        全部互动
+      </a>
+    </div>
+  </header>
+
+  {{- if $frags }}
+  <ol class="frag-timeline">
+    {{- range $frags }}
+    <li class="frag-item">
+      <article class="frag-card">
+        <header class="frag-card-head">
+          <time class="frag-time" datetime="{{ .Date.Format "2006-01-02T15:04:05Z07:00" }}">{{ .Date.Format "2006年1月2日 15:04" }}</time>
+          <a class="frag-perma" href="{{ .RelPermalink }}" title="这条片语的链接" aria-label="这条片语的链接">#</a>
+        </header>
+        <div class="frag-body md-content">{{ .Content }}</div>
+        <footer class="frag-foot">
+          <a class="frag-comments" href="{{ .RelPermalink }}#waline" data-frag-url="{{ .RelPermalink }}">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-8.6 8.3 8.8 8.8 0 0 1-3.9-.9L3 20.5l1.7-4.9a8.2 8.2 0 0 1-1.2-4.3A8.4 8.4 0 0 1 12.1 3 8.4 8.4 0 0 1 21 11.5z"/></svg>
+            <span class="frag-comments-label">评论</span>
+          </a>
+          <a class="frag-open" href="{{ .RelPermalink }}">详情 →</a>
+        </footer>
+      </article>
+    </li>
+    {{- end }}
+  </ol>
+  {{- else }}
+  <div class="frag-empty">
+    <p class="frag-empty-title">还没有片语</p>
+    <p class="frag-empty-sub">片语是随手写下的几句话，不写成长文章。</p>
+    <a class="frag-pill" href="/posts/">先去看看文章 →</a>
+  </div>
+  {{- end }}
+</div>
+
+{{- $js := resources.Get "js/fragments.js" | minify | fingerprint "sha256" }}
+<script src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" defer></script>
+{{- end }}

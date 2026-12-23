@@ -7,10 +7,8 @@
 {{- $idx := sub (int ($st.track | default 1)) 1 -}}
 {{- if lt $idx 0 -}}{{- $idx = 0 -}}{{- end -}}
 {{- $track := index $album.tracks $idx -}}
-{{- $bg := $album.cover -}}
 {{- $card := $album.cover -}}
 {{- with resources.Get (printf "covers/%s" (path.Base $album.cover)) -}}
-  {{- $bg = (.Resize "1400x1400 webp q70").RelPermalink -}}
   {{- $card = (.Resize "480x480 webp q85").RelPermalink -}}
 {{- end -}}
 {{- /* 歌词：直接读 static/lyrics/<album>.json，和音乐页同一份数据 */ -}}
@@ -26,12 +24,6 @@
 {{- $css := resources.Get "css/status-hero.css" | minify | fingerprint "sha256" -}}
 <link rel="preload" as="image" href="{{ $card }}" fetchpriority="high">
 <link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">
-
-<div class="status-bg" aria-hidden="true">
-  <div class="status-bg-img" style="background-image:url('{{ $bg }}')"></div>
-  <div class="status-bg-veil"></div>
-  <div class="status-bg-grain"></div>
-</div>
 
 <section class="status-hero" id="statusHero" aria-labelledby="statusTitle" data-src="{{ $track.src }}">
   <div class="status-art">

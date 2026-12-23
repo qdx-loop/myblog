@@ -1,0 +1,75 @@
+{{- define "main" }}
+{{- $cats := .GetTerms "categories" }}
+{{- $tags := .GetTerms "tags" }}
+<article class="post-single post-article">
+  <header class="post-header">
+    <div class="post-head-top">
+      <time class="post-date" datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2006-01-02" }}</time>
+      <a class="post-back" href="/posts/">← 文章列表</a>
+    </div>
+    <h1 class="post-title">{{ .Title }}</h1>
+    {{- with .Description }}
+    <p class="post-lede">{{ . }}</p>
+    {{- end }}
+  </header>
+
+  <section class="post-meta-box" aria-label="文章信息">
+    <dl>
+      <div class="meta-item">
+        <dt>分类</dt>
+        <dd>
+          {{- if $cats }}
+            {{- range $cats }}<a class="chip" href="{{ .RelPermalink }}">{{ .LinkTitle }}</a>{{ end }}
+          {{- else }}
+            <span class="chip chip-plain">未分类</span>
+          {{- end }}
+        </dd>
+      </div>
+      <div class="meta-item">
+        <dt>标签</dt>
+        <dd>
+          {{- if $tags }}
+            {{- range $tags }}<a class="chip" href="{{ .RelPermalink }}">#{{ .LinkTitle }}</a>{{ end }}
+          {{- else }}
+            <span class="chip chip-plain">无</span>
+          {{- end }}
+        </dd>
+      </div>
+      <div class="meta-item">
+        <dt>作者</dt>
+        <dd><span class="chip chip-plain">{{ .Params.author | default site.Params.author }}</span></dd>
+      </div>
+      <div class="meta-item">
+        <dt>字数</dt>
+        <dd><span class="chip chip-plain">{{ .WordCount }} 字</span></dd>
+      </div>
+    </dl>
+  </section>
+
+  {{- if gt (len (findRE "<h[23][ >]" .Content)) 0 }}
+  <nav class="post-toc-box" aria-label="目录">
+    <strong class="toc-box-title">目录</strong>
+    <div class="toc-box-body">{{ .TableOfContents }}</div>
+  </nav>
+  {{- end }}
+
+  <div class="post-content md-content">
+    {{ .Content }}
+  </div>
+
+  <footer class="post-footer">
+    {{- if (.Param "ShowPostNavLinks") }}
+      {{ partial "post_nav_links.html" . }}
+    {{- end }}
+    {{- if (and site.Params.ShowShareButtons (ne .Params.disableShare true)) }}
+      {{ partial "share_icons.html" . }}
+    {{- end }}
+  </footer>
+
+  {{- if (.Param "comments") }}
+  <section class="post-comments" aria-label="评论">
+    {{ partial "comments.html" . }}
+  </section>
+  {{- end }}
+</article>
+{{- end }}

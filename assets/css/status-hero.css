@@ -1,99 +1,46 @@
 /* ==========================================================
-   首页「状态」：专辑封面背景 + 毛玻璃云母（Mica）质感
+   首页「状态」卡片：专辑封面 + 播放器 + 歌词
+   叠在首页主视觉下沿（白底细边玻璃卡），配色跟随 szhshp 的蓝/白/海军蓝
    ========================================================== */
 
-/* ---------- 背景层（固定铺满视口，z-index:-1 在内容之下） ---------- */
-.status-bg {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-}
-.status-bg-img {
-  position: absolute;
-  inset: -14%;
-  background-size: cover;
-  background-position: center;
-  filter: blur(46px) saturate(1.7) brightness(1.05);
-  transform: scale(1.12);
-}
-/* 亮色：白雾蒙版，让封面只留下柔和的颜色 */
-.status-bg-veil {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(120% 90% at 12% 0%, rgba(255, 255, 255, .46), transparent 62%),
-    linear-gradient(180deg, rgba(250, 250, 252, .36) 0%, rgba(246, 247, 250, .5) 55%, rgba(243, 245, 248, .74) 100%);
-}
-/* 云母颗粒：细噪点 + 柔光，避免纯色塑料感 */
-.status-bg-grain {
-  position: absolute;
-  inset: 0;
-  opacity: .5;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='.55'/></svg>");
-}
-
-:root[data-theme="dark"] .status-bg-img {
-  filter: blur(46px) saturate(1.5) brightness(.55);
-}
-:root[data-theme="dark"] .status-bg-veil {
-  background:
-    radial-gradient(120% 90% at 12% 0%, rgba(120, 140, 180, .16), transparent 60%),
-    linear-gradient(180deg, rgba(10, 11, 14, .48) 0%, rgba(11, 12, 15, .64) 55%, rgba(9, 10, 12, .86) 100%);
-}
-:root[data-theme="dark"] .status-bg-grain { opacity: .38; }
-
-/* ---------- 状态卡片 ---------- */
 .status-hero {
   position: relative;
+  z-index: 5;
   display: grid;
-  grid-template-columns: minmax(180px, 236px) minmax(0, 1fr);
-  gap: clamp(1.4rem, 3.6vw, 2.8rem);
+  grid-template-columns: minmax(170px, 216px) minmax(0, 1fr);
+  gap: clamp(1.2rem, 3.2vw, 2.4rem);
   align-items: center;
-  margin: .6rem 0 2.2rem;
-  padding: clamp(1.15rem, 2.4vw, 1.8rem);
-  border-radius: 28px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, .66), rgba(255, 255, 255, .34));
-  border: 1px solid rgba(255, 255, 255, .78);
+  margin: -64px 0 2rem;
+  padding: clamp(1.1rem, 2.2vw, 1.6rem);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.86));
+  border: 1px solid var(--border);
   box-shadow:
-    0 30px 70px -34px rgba(20, 30, 50, .45),
-    inset 0 1px 0 rgba(255, 255, 255, .9),
-    inset 0 -1px 0 rgba(255, 255, 255, .28);
-  backdrop-filter: blur(28px) saturate(165%);
-  -webkit-backdrop-filter: blur(28px) saturate(165%);
+    0 28px 60px -32px rgba(15, 18, 25, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
   overflow: hidden;
   isolation: isolate;
 }
-/* 卡片上的云母颗粒 */
-.status-hero::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: .42;
-  mix-blend-mode: soft-light;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='.6'/></svg>");
-}
+
 :root[data-theme="dark"] .status-hero {
-  background: linear-gradient(135deg, rgba(40, 44, 54, .66), rgba(20, 22, 28, .46));
-  border-color: rgba(255, 255, 255, .12);
+  background: linear-gradient(145deg, rgba(28, 34, 48, 0.94), rgba(15, 19, 28, 0.88));
+  border-color: var(--glass-border);
   box-shadow:
-    0 34px 80px -32px rgba(0, 0, 0, .78),
-    inset 0 1px 0 rgba(255, 255, 255, .13),
-    inset 0 -1px 0 rgba(255, 255, 255, .03);
+    0 30px 66px -30px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 /* 封面 + 露出的黑胶 */
 .status-art {
   position: relative;
   width: 100%;
-  max-width: 236px;
+  max-width: 216px;
   aspect-ratio: 1;
   justify-self: center;
 }
+
 .status-cover {
   position: relative;
   z-index: 2;
@@ -101,13 +48,14 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 14px;
-  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .22);
+  border-radius: 10px;
+  box-shadow: 0 16px 36px -18px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.2);
   cursor: pointer;
   /* 独立合成层：Safari/WebKit 在 backdrop-filter 卡片里会推迟绘制图片，这里强制立绘 */
   transform: translateZ(0);
   backface-visibility: hidden;
 }
+
 .status-vinyl {
   position: absolute;
   z-index: 1;
@@ -119,16 +67,18 @@
   transform: translateY(-50%);
   background:
     radial-gradient(circle at 50% 50%, #1a1a1a 0 26%, #090909 27% 32%, #151515 33% 100%),
-    repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .07) 0 1px, transparent 1px 4px);
-  box-shadow: 0 14px 28px -12px rgba(0, 0, 0, .65), inset 0 0 0 1px rgba(255, 255, 255, .08);
+    repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 4px);
+  box-shadow: 0 14px 28px -12px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
+
 .status-vinyl i {
   position: absolute;
   inset: 37%;
   border-radius: 50%;
   background: radial-gradient(circle, #e6b450 0 38%, #b06d1c 39% 100%);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .35);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
 }
+
 .status-vinyl i::after {
   content: "";
   position: absolute;
@@ -136,64 +86,60 @@
   border-radius: 50%;
   background: #0a0a0a;
 }
-.status-hero.is-playing .status-vinyl {
-  animation: status-spin 3.2s linear infinite;
-}
-@keyframes status-spin {
-  to { transform: translateY(-50%) rotate(360deg); }
-}
+
+.status-hero.is-playing .status-vinyl { animation: status-spin 3.2s linear infinite; }
+@keyframes status-spin { to { transform: translateY(-50%) rotate(360deg); } }
 
 /* 文案 */
-.status-info {
-  position: relative;
-  z-index: 3;
-  min-width: 0;
-}
+.status-info { position: relative; z-index: 3; min-width: 0; }
+
 .status-eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: .5rem;
-  margin: 0 0 .55rem;
-  font-size: .72rem;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  font-family: var(--font-brand);
+  font-size: 0.72rem;
   font-weight: 600;
-  letter-spacing: .18em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--text-muted);
 }
+
 .status-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 4px rgba(245, 158, 11, .18);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent);
   animation: status-pulse 2.4s ease-in-out infinite;
 }
+
 @keyframes status-pulse {
-  50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, .04); }
+  50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 4%, transparent); }
 }
+
 .status-title {
-  margin: 0 0 .35rem !important;
+  margin: 0 0 0.3rem !important;
   padding: 0 !important;
   border: 0 !important;
   font-family: var(--font-display) !important;
-  font-size: clamp(1.9rem, 3.5vw, 2.55rem) !important;
+  font-size: clamp(1.75rem, 3.2vw, 2.3rem) !important;
   font-weight: 700 !important;
-  line-height: 1.08 !important;
-  letter-spacing: -.02em;
+  line-height: 1.1 !important;
+  letter-spacing: -0.02em;
   color: var(--text-primary) !important;
 }
+
 .status-meta {
-  margin: 0 0 1rem;
-  font-size: .85rem;
-  letter-spacing: .02em;
+  margin: 0 0 0.9rem;
+  font-size: 0.84rem;
+  letter-spacing: 0.01em;
   color: var(--text-muted);
 }
-.status-note {
-  font-size: .95rem;
-  line-height: 1.85;
-  color: var(--text-secondary);
-}
-.status-note p { margin: 0 0 .75rem; }
+
+.status-note { font-size: 0.93rem; line-height: 1.8; color: var(--text-secondary); }
+.status-note p { margin: 0 0 0.7rem; }
 .status-note p:last-child { margin-bottom: 0; }
 .status-note em { color: var(--text-primary); font-style: italic; }
 
@@ -201,33 +147,36 @@
 .status-actions {
   display: flex;
   align-items: center;
-  gap: .9rem;
+  gap: 0.85rem;
   flex-wrap: wrap;
-  margin-top: 1.15rem;
+  margin-top: 1rem;
 }
+
 .status-play {
-  width: 46px;
-  height: 46px;
+  width: 44px;
+  height: 44px;
   flex: 0 0 auto;
   display: grid;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--accent) 70%, #7c4a03);
+  border: 1px solid var(--accent-hover);
   border-radius: 50%;
-  background: linear-gradient(180deg, #fbbf24, var(--accent));
-  color: #1d1606;
+  background: var(--accent);
+  color: #fff;
   cursor: pointer;
-  box-shadow: 0 14px 28px -12px rgba(245, 158, 11, .9), inset 0 1px 0 rgba(255, 255, 255, .55);
-  transition: transform .12s ease, filter .15s ease;
+  box-shadow: 0 14px 26px -14px color-mix(in srgb, var(--accent) 90%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 0.12s ease, background 0.15s ease;
 }
-.status-play:hover { filter: brightness(1.06); transform: scale(1.04); }
-.status-play:active { transform: scale(.96); }
+
+.status-play:hover { background: var(--accent-hover); transform: scale(1.04); }
+.status-play:active { transform: scale(0.96); }
 .status-play:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.status-play svg { width: 20px; height: 20px; fill: currentColor; display: block; }
+.status-play svg { width: 19px; height: 19px; fill: currentColor; display: block; }
 .status-play .ico-pause { display: none; }
 .status-play[data-state="playing"] .ico-play { display: none; }
 .status-play[data-state="playing"] .ico-pause { display: block; }
 
-.status-bar-wrap { flex: 1 1 160px; min-width: 130px; }
+.status-bar-wrap { flex: 1 1 150px; min-width: 120px; }
+
 .status-bar {
   -webkit-appearance: none;
   appearance: none;
@@ -235,10 +184,11 @@
   width: 100%;
   height: 4px;
   border-radius: 4px;
-  background: color-mix(in srgb, var(--text-primary) 18%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 14%, transparent);
   outline: none;
   cursor: pointer;
 }
+
 .status-bar::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: 12px;
@@ -246,8 +196,9 @@
   border-radius: 50%;
   background: var(--accent);
   border: 0;
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, .22);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
 }
+
 .status-bar::-moz-range-thumb {
   width: 12px;
   height: 12px;
@@ -255,79 +206,78 @@
   background: var(--accent);
   border: 0;
 }
+
 .status-times {
   display: flex;
   justify-content: space-between;
-  margin-top: .35rem;
-  font-size: .72rem;
+  margin-top: 0.3rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
+
 .status-link {
   display: inline-flex;
   align-items: center;
-  height: 34px;
-  padding: 0 14px;
-  font-size: .8rem;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 0.79rem;
   font-weight: 500;
   color: var(--text-secondary);
   text-decoration: none;
   white-space: nowrap;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--glass-bg-strong) 70%, transparent);
-  border: 1px solid var(--glass-border, rgba(255, 255, 255, .5));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5);
-  backdrop-filter: blur(16px) saturate(150%);
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
-  transition: border-color .2s ease, color .2s ease, transform .2s ease;
+  border-radius: 6px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
 }
+
 .status-link:hover {
-  color: var(--accent-ink, var(--accent));
-  border-color: color-mix(in srgb, var(--accent) 50%, var(--glass-border, #fff));
-  transform: translateY(-1px);
+  color: var(--accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+  background: var(--accent-soft);
   text-decoration: none;
 }
 
 /* ---------- 歌词 ---------- */
 .status-lyrics {
-  margin-top: 1.1rem;
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--glass-soft, rgba(255, 255, 255, .3)) 70%, transparent);
-  border: 1px solid var(--glass-border, rgba(255, 255, 255, .55));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45);
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  margin-top: 1rem;
+  border-radius: 8px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
   overflow: hidden;
 }
-:root[data-theme="dark"] .status-lyrics {
-  background: color-mix(in srgb, var(--bg-secondary) 46%, transparent);
-  border-color: color-mix(in srgb, var(--border) 80%, transparent);
-}
+
 .status-lyrics-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: .6rem;
-  padding: .5rem .85rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+  gap: 0.6rem;
+  padding: 0.45rem 0.8rem;
+  border-bottom: 1px solid var(--border);
 }
+
 .status-lyrics-title {
-  font-size: .7rem;
+  font-family: var(--font-brand);
+  font-size: 0.68rem;
   font-weight: 600;
-  letter-spacing: .16em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--text-muted);
 }
+
 .status-ly-toggle {
   display: inline-flex;
   align-items: center;
-  gap: .35rem;
-  font-size: .74rem;
+  gap: 0.35rem;
+  font-size: 0.74rem;
   color: var(--text-muted);
   cursor: pointer;
   user-select: none;
   white-space: nowrap;
 }
+
 .status-ly-toggle input {
   width: 14px;
   height: 14px;
@@ -335,41 +285,30 @@
   accent-color: var(--accent);
   cursor: pointer;
 }
+
 .status-ly-body {
   position: relative;
   max-height: 178px;
   overflow-y: auto;
-  padding: .45rem .85rem .7rem;
+  padding: 0.4rem 0.8rem 0.65rem;
   scrollbar-width: thin;
 }
-.status-ly-line {
-  padding: .3rem .1rem;
-  border-radius: 8px;
-  cursor: pointer;
-}
-.status-ly-line:hover { background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
-.status-ly-en {
-  display: block;
-  font-size: .86rem;
-  line-height: 1.5;
-  color: var(--text-primary);
-}
-.status-ly-zh {
-  display: block;
-  font-size: .78rem;
-  line-height: 1.5;
-  margin-top: .1rem;
-  color: var(--text-secondary);
-}
+
+.status-ly-line { padding: 0.28rem 0.1rem; border-radius: 6px; cursor: pointer; }
+.status-ly-line:hover { background: var(--glass-soft); }
+
+.status-ly-en { display: block; font-size: 0.86rem; line-height: 1.5; color: var(--text-primary); }
+.status-ly-zh { display: block; font-size: 0.77rem; line-height: 1.5; margin-top: 0.1rem; color: var(--text-muted); }
 .status-lyrics.no-zh .status-ly-zh { display: none; }
-.status-ly-line:not(.is-current) { opacity: .72; }
-.status-ly-line.is-current .status-ly-en { color: var(--accent-ink, var(--accent)); }
-.status-ly-line.is-current .status-ly-zh { color: color-mix(in srgb, var(--accent-ink, var(--accent)) 72%, var(--text-primary)); }
+.status-ly-line:not(.is-current) { opacity: 0.7; }
+.status-ly-line.is-current .status-ly-en { color: var(--accent-ink); font-weight: 600; }
+.status-ly-line.is-current .status-ly-zh { color: color-mix(in srgb, var(--accent-ink) 72%, var(--text-primary)); }
+
 .status-ly-empty {
   margin: 0;
   padding: 1rem 0;
   text-align: center;
-  font-size: .85rem;
+  font-size: 0.85rem;
   color: var(--text-muted);
 }
 
@@ -377,23 +316,18 @@
 @media (max-width: 720px) {
   .status-hero {
     grid-template-columns: 1fr;
-    gap: 1.1rem;
-    border-radius: 20px;
+    gap: 1rem;
+    margin-top: -30px;
+    padding: 1rem;
+    border-radius: 14px;
   }
-  .status-art {
-    max-width: 168px;
-    justify-self: start;
-    margin-left: .15rem;
-  }
-  .status-title { font-size: 1.9rem !important; }
-  body:has(.status-hero) .home-info .entry-header h1 { font-size: 3.4rem !important; }
+  .status-art { max-width: 156px; justify-self: start; margin-left: 0.1rem; }
+  .status-title { font-size: 1.7rem !important; }
+  .status-ly-body { max-height: 150px; }
   .status-link { margin-left: auto; }
-  body:has(.status-hero) .main { max-width: 980px; }
-  .status-hero { margin-top: .4rem; }
-  .status-ly-body { max-height: 160px; }
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .status-vinyl,
-  .status-dot { animation: none !important; }
+  .status-vinyl, .status-dot { animation: none !important; }
   .status-play { transition: none; }
 }

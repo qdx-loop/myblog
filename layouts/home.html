@@ -1,0 +1,35 @@
+{{- define "main" }}
+{{ partial "home-hero.html" . }}
+<div class="home-wrap">
+  {{ partial "status-hero.html" . }}
+  {{- $pages := where site.RegularPages "Section" "in" site.Params.mainSections }}
+  {{- $paginator := .Paginate $pages }}
+  <section class="home-recent" aria-labelledby="recent-title">
+    <header class="section-head">
+      <h2 id="recent-title">最近文章</h2>
+      <a class="section-more" href="/posts/">查看更多 <span>{{ len $pages }}</span></a>
+    </header>
+    <div class="post-rows" data-waline="{{ site.Params.waline.serverURL }}">
+      {{- range $paginator.Pages }}
+        {{ partial "post-row.html" (dict "page" .) }}
+      {{- end }}
+    </div>
+    {{- if gt $paginator.TotalPages 1 }}
+    <footer class="page-footer">
+      <nav class="pagination" aria-label="分页">
+        {{- if $paginator.HasPrev }}
+        <a class="prev" href="{{ $paginator.Prev.URL }}">« 上一页</a>
+        {{- end }}
+        {{- if $paginator.HasNext }}
+        <a class="next" href="{{ $paginator.Next.URL }}">下一页 »</a>
+        {{- end }}
+      </nav>
+    </footer>
+    {{- end }}
+  </section>
+</div>
+{{- with resources.Get "js/post-counts.js" }}
+  {{- $js := . | minify | fingerprint "sha256" }}
+  <script src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" defer></script>
+{{- end }}
+{{- end }}

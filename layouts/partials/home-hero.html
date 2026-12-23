@@ -1,0 +1,49 @@
+{{- /* 首页主视觉（参考 szhshp.org：封面大图 + 半透明栏目网格） */ -}}
+{{- $hi := site.Params.homeInfoParams -}}
+{{- $st := hugo.Data.status -}}
+{{- $album := false -}}
+{{- if and $st $st.enabled -}}
+  {{- range hugo.Data.albums -}}{{- if eq .id $st.album -}}{{- $album = . -}}{{- end -}}{{- end -}}
+{{- end -}}
+{{- $bg := "" -}}
+{{- $caption := "" -}}
+{{- if $album -}}
+  {{- $bg = $album.cover -}}
+  {{- with resources.Get (printf "covers/%s" (path.Base $album.cover)) -}}
+    {{- $bg = (.Resize "1800x1800 webp q78").RelPermalink -}}
+  {{- end -}}
+  {{- $idx := sub (int ($st.track | default 1)) 1 -}}
+  {{- if lt $idx 0 -}}{{- $idx = 0 -}}{{- end -}}
+  {{- $track := index $album.tracks $idx -}}
+  {{- $caption = printf "%s · %s" $album.title $track.title -}}
+{{- end -}}
+<section class="home-hero{{ if not $bg }} no-cover{{ end }}" aria-label="站点主视觉">
+  {{- with $bg }}
+  <link rel="preload" as="image" href="{{ . }}" fetchpriority="high">
+  <div class="hero-bg" style="background-image:url('{{ . }}')" role="img" aria-label="{{ $album.title }} 封面"></div>
+  {{- end }}
+  <div class="hero-veil" aria-hidden="true"></div>
+  <div class="hero-grain" aria-hidden="true"></div>
+  <div class="hero-inner">
+    <nav class="hero-grid" aria-label="栏目导航">
+      <a href="/posts/"><span>文章</span><small>Posts</small></a>
+      <a href="/fragments/"><span>片语</span><small>Fragments</small></a>
+      <a href="/music/"><span>音乐</span><small>Music</small></a>
+      <a href="/interact/"><span>交流</span><small>Interact</small></a>
+      <a href="/archives/"><span>归档</span><small>Archive</small></a>
+      <a href="/tags/"><span>标签</span><small>Tags</small></a>
+      <a href="/categories/"><span>分类</span><small>Categories</small></a>
+      <a href="/search/"><span>搜索</span><small>Search</small></a>
+    </nav>
+    <div class="hero-copy">
+      <p class="hero-eyebrow">PERSONAL BLOG · 个人博客</p>
+      <h1 class="hero-title">{{ site.Title }}</h1>
+      {{- with $hi.Content }}
+      <p class="hero-sub">{{ . | markdownify }}</p>
+      {{- end }}
+    </div>
+    {{- with $caption }}
+    <p class="hero-caption">{{ . }} · 此刻状态</p>
+    {{- end }}
+  </div>
+</section>

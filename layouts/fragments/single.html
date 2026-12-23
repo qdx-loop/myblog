@@ -1,0 +1,22 @@
+{{- define "main" }}
+{{- $css := resources.Get "css/community.css" | minify | fingerprint "sha256" }}
+<link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">
+
+<article class="post-single fragment-single">
+  <header class="frag-single-head">
+    <nav class="frag-crumbs" aria-label="位置">
+      <a href="/fragments/">← 全部片语</a>
+      <a href="/interact/">全部互动</a>
+    </nav>
+    <p class="frag-eyebrow">FRAGMENTS · 片语</p>
+    <time class="frag-single-time" datetime="{{ .Date.Format "2006-01-02T15:04:05Z07:00" }}">{{ .Date.Format "2006年1月2日 15:04" }}</time>
+  </header>
+
+  <div class="post-content md-content frag-single-body">{{ .Content }}</div>
+
+  <section class="frag-comment-section" aria-label="评论">
+    <h2 class="frag-comment-title">评论这条片语</h2>
+    {{ partial "comments.html" . }}
+  </section>
+</article>
+{{- end }}

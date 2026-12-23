@@ -101,6 +101,18 @@ hasCJKLanguage = true
   weight = 5
 
 [[menu.main]]
+  identifier = "fragments"
+  name = "片语"
+  url = "/fragments/"
+  weight = 7
+
+[[menu.main]]
+  identifier = "interact"
+  name = "交流"
+  url = "/interact/"
+  weight = 8
+
+[[menu.main]]
   identifier = "search"
   name = "搜索"
   url = "/search/"

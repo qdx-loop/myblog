@@ -1,0 +1,42 @@
+{{- define "main" }}
+{{- $pages := .RegularPages.ByDate.Reverse }}
+{{- $paginator := .Paginate $pages }}
+<header class="sz-page-head">
+  <h1>文章</h1>
+  <p class="sz-page-sub">共 {{ len $pages }} 篇 · 按时间倒序</p>
+</header>
+
+<nav class="sz-tabs" aria-label="按分类筛选">
+  <a class="sz-tab is-active" href="/posts/" aria-current="page">全部 <span class="n">{{ len $pages }}</span></a>
+  {{- range $name, $taxonomy := site.Taxonomies.categories }}
+    {{- $term := site.GetPage (printf "/categories/%s" $name) }}
+    {{- if $term }}
+    <a class="sz-tab" href="{{ $term.RelPermalink }}">{{ $term.LinkTitle | default $name }} <span class="n">{{ len $taxonomy }}</span></a>
+    {{- end }}
+  {{- end }}
+</nav>
+
+<div class="post-rows" data-waline="{{ site.Params.waline.serverURL }}">
+  {{- range $paginator.Pages }}
+    {{ partial "post-row.html" (dict "page" .) }}
+  {{- end }}
+</div>
+
+{{- if gt $paginator.TotalPages 1 }}
+<footer class="page-footer">
+  <nav class="pagination" aria-label="分页">
+    {{- if $paginator.HasPrev }}
+    <a class="prev" href="{{ $paginator.Prev.URL }}">« 上一页</a>
+    {{- end }}
+    {{- if $paginator.HasNext }}
+    <a class="next" href="{{ $paginator.Next.URL }}">下一页 »</a>
+    {{- end }}
+  </nav>
+</footer>
+{{- end }}
+
+{{- with resources.Get "js/post-counts.js" }}
+  {{- $js := . | minify | fingerprint "sha256" }}
+  <script src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" defer></script>
+{{- end }}
+{{- end }}
