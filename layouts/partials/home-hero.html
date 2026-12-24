@@ -6,11 +6,16 @@
   {{- range hugo.Data.albums -}}{{- if eq .id $st.album -}}{{- $album = . -}}{{- end -}}{{- end -}}
 {{- end -}}
 {{- $bg := "" -}}
+{{- $blur := "" -}}
 {{- $caption := "" -}}
 {{- if $album -}}
   {{- $bg = $album.cover -}}
   {{- with resources.Get (printf "covers/%s" (path.Base $album.cover)) -}}
-    {{- $bg = (.Resize "1800x1800 webp q78").RelPermalink -}}
+    {{- /* 主视觉用高画质原图缩放（不放大低清源）；背景填充用极低清缩略图模糊铺满，省流量 */ -}}
+    {{- $w := .Width -}}
+    {{- if gt $w 1800 -}}{{- $w = 1800 -}}{{- end -}}
+    {{- $bg = (.Resize (printf "%dx%d webp q88" $w $w)).RelPermalink -}}
+    {{- $blur = (.Resize "200x200 webp q35").RelPermalink -}}
   {{- end -}}
   {{- $idx := sub (int ($st.track | default 1)) 1 -}}
   {{- if lt $idx 0 -}}{{- $idx = 0 -}}{{- end -}}
@@ -20,6 +25,9 @@
 <section class="home-hero{{ if not $bg }} no-cover{{ end }}" aria-label="站点主视觉">
   {{- with $bg }}
   <link rel="preload" as="image" href="{{ . }}" fetchpriority="high">
+  {{- with $blur }}
+  <div class="hero-bg-blur" style="background-image:url('{{ . }}')" aria-hidden="true"></div>
+  {{- end }}
   <div class="hero-bg" style="background-image:url('{{ . }}')" role="img" aria-label="{{ $album.title }} 封面"></div>
   {{- end }}
   <div class="hero-veil" aria-hidden="true"></div>

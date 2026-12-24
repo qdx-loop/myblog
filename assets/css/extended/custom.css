@@ -524,13 +524,25 @@ body:has(.sz-page-head) .main {
   isolation: isolate;
 }
 
+/* 低清缩略图放大模糊，铺满两侧留白（只为氛围，不追求画质） */
+.hero-bg-blur {
+  position: absolute;
+  inset: -48px;
+  z-index: -4;
+  background-size: cover;
+  background-position: center;
+  filter: blur(38px) brightness(0.42) saturate(1.05);
+  transform: scale(1.12);
+}
+
+/* 高清封面完整显示（contain），不裁切 */
 .hero-bg {
   position: absolute;
   inset: 0;
   z-index: -3;
-  background-size: cover;
-  background-position: center 35%;
-  transform: scale(1.01);
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 
 .hero-veil {
@@ -547,11 +559,11 @@ body:has(.sz-page-head) .main {
   position: relative;
   z-index: 1;
   width: 100%;
-  background: rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.08);
   border-top: 1px solid rgba(255, 255, 255, 0.22);
   border-bottom: 1px solid rgba(255, 255, 255, 0.22);
-  backdrop-filter: blur(3px) saturate(115%);
-  -webkit-backdrop-filter: blur(3px) saturate(115%);
+  backdrop-filter: blur(0.5px) saturate(115%);
+  -webkit-backdrop-filter: blur(0.5px) saturate(115%);
   padding: 40px 0 0;
 }
 
