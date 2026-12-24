@@ -517,29 +517,30 @@ body:has(.sz-page-head) .main {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: clamp(560px, 88vh, 820px);
+  min-height: clamp(560px, 80vh, 760px);
   overflow: hidden;
   color: #fff;
-  background: #151515;
+  background: #2a2622;
   isolation: isolate;
 }
 
-/* 低清缩略图放大模糊，铺满两侧留白（只为氛围，不追求画质） */
+/* 低清缩略图放大模糊铺满整个主视觉（氛围底，不追求画质） */
 .hero-bg-blur {
   position: absolute;
-  inset: -48px;
+  inset: -56px;
   z-index: -4;
   background-size: cover;
   background-position: center;
-  filter: blur(38px) brightness(0.42) saturate(1.05);
-  transform: scale(1.12);
+  filter: blur(56px) brightness(1.15) saturate(1.1);
+  transform: scale(1.14);
 }
 
-/* 高清封面完整显示（contain），不裁切 */
+/* 移动端用 contain 把整张封面铺在信息带后面；桌面端改用右侧封面卡片 */
 .hero-bg {
   position: absolute;
   inset: 0;
   z-index: -3;
+  display: none;
   background-size: contain;
   background-position: center;
   background-repeat: no-repeat;
@@ -550,10 +551,10 @@ body:has(.sz-page-head) .main {
   inset: 0;
   z-index: -2;
   background:
-    linear-gradient(180deg, rgba(0, 0, 0, 0.16) 0%, rgba(0, 0, 0, 0.26) 55%, rgba(0, 0, 0, 0.38) 100%);
+    linear-gradient(180deg, rgba(0, 0, 0, 0.10) 0%, rgba(0, 0, 0, 0.16) 55%, rgba(0, 0, 0, 0.28) 100%);
 }
 
-.home-hero.no-cover { background: linear-gradient(135deg, #2a2a2a, #111111); }
+.home-hero.no-cover { background: linear-gradient(135deg, #3a3632, #1c1a18); }
 
 .hero-band {
   position: relative;
@@ -564,13 +565,39 @@ body:has(.sz-page-head) .main {
   border-bottom: 1px solid rgba(255, 255, 255, 0.22);
   backdrop-filter: blur(0.5px) saturate(115%);
   -webkit-backdrop-filter: blur(0.5px) saturate(115%);
-  padding: 40px 0 0;
+  padding: 34px 0;
 }
 
 .hero-band-inner {
   max-width: var(--wide-width);
   margin: 0 auto;
   padding: 0 clamp(16px, 4vw, 56px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(24px, 3.5vw, 48px);
+}
+
+.hero-main { min-width: 0; }
+
+/* 桌面端：整张高清封面作为独立卡片完整展示 */
+.hero-cover {
+  margin: 0;
+  width: clamp(240px, 26vw, 360px);
+  aspect-ratio: 1 / 1;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #1c1a18;
+  box-shadow:
+    0 28px 64px -28px rgba(0, 0, 0, 0.7),
+    0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+
+.hero-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .hero-title {
@@ -598,7 +625,7 @@ body:has(.sz-page-head) .main {
 .hero-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  margin-top: 34px;
+  margin-top: 28px;
   border-top: 1px solid rgba(255, 255, 255, 0.25);
 }
 
@@ -607,8 +634,8 @@ body:has(.sz-page-head) .main {
   flex-direction: column;
   justify-content: center;
   gap: 2px;
-  min-height: 104px;
-  padding: 16px 20px;
+  min-height: 92px;
+  padding: 14px 14px;
   color: #ffffff;
   border-right: 1px solid rgba(255, 255, 255, 0.16);
   border-bottom: 1px solid rgba(255, 255, 255, 0.16);
@@ -1953,19 +1980,30 @@ body:has(.vinyl) .site-footer { padding-bottom: 96px; }
   body:has(.home-hero) .main { padding: 0 0 32px; }
   body:has(.vinyl) .site-footer { padding-bottom: 150px; }
 
-  .hero-band { padding-top: 30px; }
-  .hero-grid a { min-height: 92px; padding: 14px 16px; }
+  .hero-band { padding: 28px 0; }
+  .hero-cover { width: clamp(220px, 26vw, 300px); }
+  .hero-grid a { min-height: 84px; padding: 12px 12px; }
   .home-wrap { padding: 26px 16px 0; }
+}
+
+/* 窄于 820px 时封面卡片放不下 5 列网格：改用整张封面铺底 + 信息带 */
+@media screen and (max-width: 820px) {
+  .hero-band-inner { grid-template-columns: 1fr; gap: 22px; }
+  .hero-main { display: contents; }
+  .hero-copy { order: 1; }
+  .hero-cover { display: none; }
+  .hero-bg { display: block; }
+  .hero-grid { margin-top: 0; order: 2; }
 }
 
 @media screen and (max-width: 768px) {
   body { font-size: 15.5px; }
 
   .home-hero { min-height: 0; padding: 84px 0; }
-  .hero-band { padding: 26px 0 0; }
+  .hero-band { padding: 26px 0; }
   .hero-title { font-size: clamp(2.2rem, 9vw, 2.9rem) !important; }
   .hero-sub { font-size: 0.98rem; }
-  .hero-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 24px; }
+  .hero-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; }
   .hero-grid a { min-height: 76px; padding: 13px 14px; border-right: 1px solid rgba(255, 255, 255, 0.16); }
   .hero-grid a:nth-child(5n) { border-right: 1px solid rgba(255, 255, 255, 0.16); }
   .hero-grid a:nth-child(2n) { border-right: 0; }
@@ -2037,7 +2075,7 @@ body:has(.vinyl) .site-footer { padding-bottom: 96px; }
 
 @media screen and (max-width: 520px) {
   .home-hero { padding: 72px 0; }
-  .hero-band { padding-top: 20px; }
+  .hero-band { padding: 22px 0; }
   .hero-title { font-size: 2.1rem !important; }
   .hero-sub { margin-top: 8px; }
   .hero-grid a { min-height: 66px; padding: 11px 12px; }

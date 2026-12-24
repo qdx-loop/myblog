@@ -33,24 +33,31 @@
   <div class="hero-veil" aria-hidden="true"></div>
   <div class="hero-band">
     <div class="hero-band-inner">
-      <div class="hero-copy">
-        <h1 class="hero-title">{{ site.Title }}</h1>
-        {{- with $hi.Content }}
-        <p class="hero-sub">{{ . | markdownify }}</p>
-        {{- end }}
+      <div class="hero-main">
+        <div class="hero-copy">
+          <h1 class="hero-title">{{ site.Title }}</h1>
+          {{- with $hi.Content }}
+          <p class="hero-sub">{{ . | markdownify }}</p>
+          {{- end }}
+        </div>
+        <nav class="hero-grid" aria-label="栏目导航">
+          <a href="/posts/"><span>文章</span><small>Posts</small></a>
+          <a href="/categories/"><span>分类</span><small>Categories</small></a>
+          <a href="/archives/"><span>归档</span><small>Archive</small></a>
+          <a href="/tags/"><span>标签</span><small>Tags</small></a>
+          <a href="/music/"><span>音乐</span><small>Music</small></a>
+          <a href="/fragments/"><span>片语</span><small>Fragments</small></a>
+          <a href="/interact/"><span>交流</span><small>Interact</small></a>
+          <a href="/guestbook/"><span>留言板</span><small>Guestbook</small></a>
+          <a href="/search/"><span>搜索</span><small>Search</small></a>
+          <a href="/index.xml"><span>RSS</span><small>Subscribe</small></a>
+        </nav>
       </div>
-      <nav class="hero-grid" aria-label="栏目导航">
-        <a href="/posts/"><span>文章</span><small>Posts</small></a>
-        <a href="/categories/"><span>分类</span><small>Categories</small></a>
-        <a href="/archives/"><span>归档</span><small>Archive</small></a>
-        <a href="/tags/"><span>标签</span><small>Tags</small></a>
-        <a href="/music/"><span>音乐</span><small>Music</small></a>
-        <a href="/fragments/"><span>片语</span><small>Fragments</small></a>
-        <a href="/interact/"><span>交流</span><small>Interact</small></a>
-        <a href="/guestbook/"><span>留言板</span><small>Guestbook</small></a>
-        <a href="/search/"><span>搜索</span><small>Search</small></a>
-        <a href="/index.xml"><span>RSS</span><small>Subscribe</small></a>
-      </nav>
+      {{- with $bg }}
+      <figure class="hero-cover">
+        <img src="{{ . }}" alt="{{ $album.title }} 封面" width="1800" height="1800" fetchpriority="high" decoding="async">
+      </figure>
+      {{- end }}
     </div>
   </div>
   {{- with $caption }}
