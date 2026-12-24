@@ -2,12 +2,9 @@
 .wiki-toc {
   margin: 1.4rem 0 1.8rem;
   padding: 1rem 1.2rem;
-  border: 1px solid var(--border, rgba(20, 32, 54, .12));
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--bg-surface, #fff) 58%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 16px 36px -30px rgba(18, 32, 58, .35);
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-surface);
   font-size: .9rem;
   line-height: 1.65;
 }
@@ -43,8 +40,8 @@
 .post-content .md-content .wiki-toc a.is-active,
 .md-content .wiki-toc a:not(.anchor).is-active {
   font-weight: 600;
-  color: var(--accent-ink, var(--accent, #b45309)) !important;
-  background: var(--accent-soft, rgba(245, 158, 11, .14)) !important;
+  color: var(--text-primary) !important;
+  background: rgba(0, 0, 0, .07) !important;
 }
 @media (max-width: 720px) {
   .wiki-toc { padding: .8rem .95rem; margin: 1.1rem 0 1.4rem; }

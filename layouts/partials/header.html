@@ -1,0 +1,72 @@
+{{- /* 参考 szhshp.org：右上角汉堡按钮 + 右侧抽屉菜单（替代顶部导航栏） */ -}}
+{{- $current := .RelPermalink -}}
+<div class="sidebar-host" data-sidebar-root>
+  <button class="sidebar-toggle" type="button" data-sidebar-toggle aria-label="打开菜单" aria-controls="site-sidebar" aria-expanded="false">
+    <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+  </button>
+  <div class="sidebar-backdrop" data-sidebar-backdrop aria-hidden="true"></div>
+  <aside id="site-sidebar" class="sidebar-panel" data-sidebar-panel aria-label="站点菜单" aria-hidden="true">
+    <button class="sidebar-close" type="button" data-sidebar-close aria-label="关闭菜单">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg>
+    </button>
+    <div class="sidebar-profile">
+      <a class="sidebar-avatar" href="{{ "/" | relURL }}" aria-label="回到首页">LS</a>
+      <a class="sidebar-name" href="{{ "/" | relURL }}">{{ site.Title }}</a>
+      {{- with site.Params.homeInfoParams.Content }}
+      <p class="sidebar-tagline">“{{ . | plainify }}”</p>
+      {{- end }}
+    </div>
+    <nav class="sidebar-nav" aria-label="站点导航">
+      <ul>
+        {{- range site.Menus.main }}
+        {{- $url := .URL | relURL }}
+        {{- $active := or (eq $current $url) (and (ne $url "/") (hasPrefix $current $url)) }}
+        <li><a href="{{ $url }}"{{ if $active }} class="is-active" aria-current="page"{{ end }}>{{ .Name }}</a></li>
+        {{- end }}
+        <li><a href="{{ "index.xml" | relURL }}">RSS</a></li>
+      </ul>
+    </nav>
+    <div class="sidebar-foot">
+      <button id="theme-toggle" class="theme-toggle sidebar-theme" type="button" title="切换明暗 (Alt + T)" accesskey="t" aria-label="切换明暗主题">
+        <svg class="moon" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        <svg class="sun" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+        <span>切换明暗</span>
+      </button>
+    </div>
+  </aside>
+</div>
+<script>
+  (function () {
+    var root = document.querySelector('[data-sidebar-root]');
+    if (!root) return;
+    var btn = root.querySelector('[data-sidebar-toggle]');
+    var panel = root.querySelector('[data-sidebar-panel]');
+    var backdrop = root.querySelector('[data-sidebar-backdrop]');
+    var closeBtn = root.querySelector('[data-sidebar-close]');
+    function open() {
+      root.classList.add('is-open');
+      document.documentElement.classList.add('sidebar-open');
+      btn.setAttribute('aria-expanded', 'true');
+      panel.setAttribute('aria-hidden', 'false');
+      if (closeBtn) closeBtn.focus();
+    }
+    function close() {
+      root.classList.remove('is-open');
+      document.documentElement.classList.remove('sidebar-open');
+      btn.setAttribute('aria-expanded', 'false');
+      panel.setAttribute('aria-hidden', 'true');
+      btn.focus();
+    }
+    btn.addEventListener('click', function () {
+      if (root.classList.contains('is-open')) close(); else open();
+    });
+    if (closeBtn) closeBtn.addEventListener('click', close);
+    if (backdrop) backdrop.addEventListener('click', close);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && root.classList.contains('is-open')) close();
+    });
+    panel.addEventListener('click', function (e) {
+      if (e.target.closest('a')) close();
+    });
+  })();
+</script>

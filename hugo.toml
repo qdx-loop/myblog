@@ -25,7 +25,7 @@ hasCJKLanguage = true
   ShowPostNavLinks = true
   ShowBreadCrumbs = true
   comments = true
-  defaultTheme = 'auto'
+  defaultTheme = 'light'
   dateFormat = "2006年1月2日"
   mainSections = ["posts"]
 
@@ -77,28 +77,34 @@ hasCJKLanguage = true
   weight = 1
 
 [[menu.main]]
+  identifier = "posts"
+  name = "文章"
+  url = "/posts/"
+  weight = 2
+
+[[menu.main]]
+  identifier = "categories"
+  name = "分类"
+  url = "/categories/"
+  weight = 3
+
+[[menu.main]]
+  identifier = "archives"
+  name = "归档"
+  url = "/archives/"
+  weight = 4
+
+[[menu.main]]
   identifier = "tags"
   name = "标签"
   url = "/tags/"
   weight = 5
 
 [[menu.main]]
-  identifier = "categories"
-  name = "分类"
-  url = "/categories/"
-  weight = 4
-
-[[menu.main]]
   identifier = "music"
   name = "音乐"
   url = "/music/"
   weight = 6
-
-[[menu.main]]
-  identifier = "archives"
-  name = "归档"
-  url = "/archives/"
-  weight = 5
 
 [[menu.main]]
   identifier = "fragments"
@@ -111,6 +117,12 @@ hasCJKLanguage = true
   name = "交流"
   url = "/interact/"
   weight = 8
+
+[[menu.main]]
+  identifier = "guestbook"
+  name = "留言板"
+  url = "/guestbook/"
+  weight = 9
 
 [[menu.main]]
   identifier = "search"

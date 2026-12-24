@@ -20,9 +20,9 @@
 .wiki-article ul, .wiki-article ol { padding-left: 1.6rem; margin: .6em 0; }
 .wiki-article li { margin: .2em 0; }
 .wiki-article a {
-  color: var(--accent-ink, var(--accent, #b45309));
+  color: var(--text-primary);
   text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--accent, #f59e0b) 55%, transparent);
+  text-decoration-color: color-mix(in srgb, var(--accent, #1c1e21) 55%, transparent);
   text-underline-offset: 3px;
 }
 .wiki-article a:hover { color: var(--accent-hover, var(--accent)); }
@@ -42,13 +42,11 @@
   width: 300px;
   max-width: 46%;
   margin: .3rem 0 .9rem 1.4rem;
-  background: var(--glass-soft, rgba(255, 255, 255, .34));
-  border: 1px solid var(--glass-border, rgba(255, 255, 255, .6));
-  border-radius: 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
   padding: .5rem;
-  box-shadow: 0 18px 40px -30px rgba(18, 32, 58, .45);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
 }
 .wiki-article figure.mw-halign-left { float: left; margin: .3rem 1.4rem .9rem 0; }
 .wiki-article figcaption {
@@ -65,9 +63,9 @@
   margin: 1rem 0;
   font-size: .9rem;
   max-width: 100%;
-  background: var(--glass-soft, rgba(255, 255, 255, .3));
-  border: 1px solid var(--glass-border, rgba(255, 255, 255, .55));
-  border-radius: 14px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 4px;
   overflow: hidden;
 }
 .wiki-article th, .wiki-article td {
@@ -88,12 +86,10 @@
   margin: .2rem 0 1rem 1.4rem;
   font-size: .82rem;
   line-height: 1.55;
-  background: var(--glass-soft, rgba(255, 255, 255, .4));
-  border: 1px solid var(--glass-border, rgba(255, 255, 255, .65));
-  border-radius: 18px;
-  box-shadow: 0 18px 40px -30px rgba(18, 32, 58, .45);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: none;
   overflow: hidden;
 }
 .wiki-article .infobox th,
@@ -102,6 +98,14 @@
 .wiki-article .infobox tr:last-child td { border-bottom: 0; }
 .wiki-article .infobox-above,
 .wiki-article .infobox-title { font-size: 1.1rem; font-weight: 700; }
+/* 维基原文内联的蓝 / 黄色单元格底色统一改成中性灰 */
+.wiki-article [style*="lightsteelblue" i],
+.wiki-article [style*="#EEDD82" i],
+.wiki-article [style*="#cedff2" i],
+.wiki-article [style*="#b0c4de" i] {
+  background: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+}
 .wiki-article .infobox img { border-radius: 0; }
 
 /* 脚注 */
@@ -120,7 +124,7 @@
 .wiki-article .hatnote {
   font-style: italic;
   color: var(--text-secondary, #555);
-  border-left: 3px solid var(--accent, #f59e0b);
+  border-left: 3px solid var(--text-primary);
   padding: .15rem .8rem;
   margin: .9rem 0;
 }

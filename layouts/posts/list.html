@@ -3,11 +3,10 @@
 {{- $paginator := .Paginate $pages }}
 <header class="sz-page-head">
   <h1>文章</h1>
-  <p class="sz-page-sub">共 {{ len $pages }} 篇 · 按时间倒序</p>
 </header>
 
 <nav class="sz-tabs" aria-label="按分类筛选">
-  <a class="sz-tab is-active" href="/posts/" aria-current="page">全部 <span class="n">{{ len $pages }}</span></a>
+  <a class="sz-tab is-active" href="/posts/" aria-current="page">最近文章 <span class="n">{{ len $pages }}</span></a>
   {{- range $name, $taxonomy := site.Taxonomies.categories }}
     {{- $term := site.GetPage (printf "/categories/%s" $name) }}
     {{- if $term }}
@@ -16,9 +15,9 @@
   {{- end }}
 </nav>
 
-<div class="post-rows" data-waline="{{ site.Params.waline.serverURL }}">
+<div class="post-rows post-rows--cards" data-waline="{{ site.Params.waline.serverURL }}">
   {{- range $paginator.Pages }}
-    {{ partial "post-row.html" (dict "page" .) }}
+    {{ partial "post-row.html" (dict "page" . "card" true) }}
   {{- end }}
 </div>
 

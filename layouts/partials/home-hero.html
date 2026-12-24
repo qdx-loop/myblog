@@ -1,4 +1,4 @@
-{{- /* 首页主视觉（参考 szhshp.org：封面大图 + 半透明栏目网格） */ -}}
+{{- /* 首页主视觉（参考 szhshp.org：通栏封面 + 居中半透明信息带 + 5×2 栏目网格） */ -}}
 {{- $hi := site.Params.homeInfoParams -}}
 {{- $st := hugo.Data.status -}}
 {{- $album := false -}}
@@ -23,27 +23,29 @@
   <div class="hero-bg" style="background-image:url('{{ . }}')" role="img" aria-label="{{ $album.title }} 封面"></div>
   {{- end }}
   <div class="hero-veil" aria-hidden="true"></div>
-  <div class="hero-grain" aria-hidden="true"></div>
-  <div class="hero-inner">
-    <nav class="hero-grid" aria-label="栏目导航">
-      <a href="/posts/"><span>文章</span><small>Posts</small></a>
-      <a href="/fragments/"><span>片语</span><small>Fragments</small></a>
-      <a href="/music/"><span>音乐</span><small>Music</small></a>
-      <a href="/interact/"><span>交流</span><small>Interact</small></a>
-      <a href="/archives/"><span>归档</span><small>Archive</small></a>
-      <a href="/tags/"><span>标签</span><small>Tags</small></a>
-      <a href="/categories/"><span>分类</span><small>Categories</small></a>
-      <a href="/search/"><span>搜索</span><small>Search</small></a>
-    </nav>
-    <div class="hero-copy">
-      <p class="hero-eyebrow">PERSONAL BLOG · 个人博客</p>
-      <h1 class="hero-title">{{ site.Title }}</h1>
-      {{- with $hi.Content }}
-      <p class="hero-sub">{{ . | markdownify }}</p>
-      {{- end }}
+  <div class="hero-band">
+    <div class="hero-band-inner">
+      <div class="hero-copy">
+        <h1 class="hero-title">{{ site.Title }}</h1>
+        {{- with $hi.Content }}
+        <p class="hero-sub">{{ . | markdownify }}</p>
+        {{- end }}
+      </div>
+      <nav class="hero-grid" aria-label="栏目导航">
+        <a href="/posts/"><span>文章</span><small>Posts</small></a>
+        <a href="/categories/"><span>分类</span><small>Categories</small></a>
+        <a href="/archives/"><span>归档</span><small>Archive</small></a>
+        <a href="/tags/"><span>标签</span><small>Tags</small></a>
+        <a href="/music/"><span>音乐</span><small>Music</small></a>
+        <a href="/fragments/"><span>片语</span><small>Fragments</small></a>
+        <a href="/interact/"><span>交流</span><small>Interact</small></a>
+        <a href="/guestbook/"><span>留言板</span><small>Guestbook</small></a>
+        <a href="/search/"><span>搜索</span><small>Search</small></a>
+        <a href="/index.xml"><span>RSS</span><small>Subscribe</small></a>
+      </nav>
     </div>
-    {{- with $caption }}
-    <p class="hero-caption">{{ . }} · 此刻状态</p>
-    {{- end }}
   </div>
+  {{- with $caption }}
+  <p class="hero-caption">{{ . }} · 此刻状态</p>
+  {{- end }}
 </section>

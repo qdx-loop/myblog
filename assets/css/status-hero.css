@@ -1,35 +1,25 @@
 /* ==========================================================
    首页「状态」卡片：专辑封面 + 播放器 + 歌词
-   叠在首页主视觉下沿（白底细边玻璃卡），配色跟随 szhshp 的蓝/白/海军蓝
+   黑白灰单色，白底细边卡片（szhshp 式扁平卡片）
    ========================================================== */
 
 .status-hero {
   position: relative;
-  z-index: 5;
   display: grid;
   grid-template-columns: minmax(170px, 216px) minmax(0, 1fr);
   gap: clamp(1.2rem, 3.2vw, 2.4rem);
   align-items: center;
-  margin: -64px 0 2rem;
+  margin: 0 0 34px;
   padding: clamp(1.1rem, 2.2vw, 1.6rem);
-  border-radius: 16px;
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.86));
+  border-radius: 4px;
+  background: var(--bg-primary);
   border: 1px solid var(--border);
-  box-shadow:
-    0 28px 60px -32px rgba(15, 18, 25, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(24px) saturate(160%);
-  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
   overflow: hidden;
-  isolation: isolate;
 }
 
 :root[data-theme="dark"] .status-hero {
-  background: linear-gradient(145deg, rgba(28, 34, 48, 0.94), rgba(15, 19, 28, 0.88));
-  border-color: var(--glass-border);
-  box-shadow:
-    0 30px 66px -30px rgba(0, 0, 0, 0.85),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 
 /* 封面 + 露出的黑胶 */
@@ -48,10 +38,9 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 10px;
-  box-shadow: 0 16px 36px -18px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  box-shadow: 0 12px 28px -18px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.08);
   cursor: pointer;
-  /* 独立合成层：Safari/WebKit 在 backdrop-filter 卡片里会推迟绘制图片，这里强制立绘 */
   transform: translateZ(0);
   backface-visibility: hidden;
 }
@@ -68,15 +57,15 @@
   background:
     radial-gradient(circle at 50% 50%, #1a1a1a 0 26%, #090909 27% 32%, #151515 33% 100%),
     repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 4px);
-  box-shadow: 0 14px 28px -12px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  box-shadow: 0 12px 24px -12px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
 .status-vinyl i {
   position: absolute;
   inset: 37%;
   border-radius: 50%;
-  background: radial-gradient(circle, #e6b450 0 38%, #b06d1c 39% 100%);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+  background: radial-gradient(circle, #d8d8d8 0 38%, #9a9a9a 39% 100%);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.3);
 }
 
 .status-vinyl i::after {
@@ -101,7 +90,7 @@
   font-family: var(--font-brand);
   font-size: 0.72rem;
   font-weight: 600;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--text-muted);
 }
@@ -110,13 +99,15 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent);
+  background: var(--text-primary);
+  box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.08);
   animation: status-pulse 2.4s ease-in-out infinite;
 }
 
+:root[data-theme="dark"] .status-dot { box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.12); }
+
 @keyframes status-pulse {
-  50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 4%, transparent); }
+  50% { box-shadow: 0 0 0 8px rgba(0, 0, 0, 0.03); }
 }
 
 .status-title {
@@ -124,10 +115,10 @@
   padding: 0 !important;
   border: 0 !important;
   font-family: var(--font-display) !important;
-  font-size: clamp(1.75rem, 3.2vw, 2.3rem) !important;
-  font-weight: 700 !important;
-  line-height: 1.1 !important;
-  letter-spacing: -0.02em;
+  font-size: clamp(1.7rem, 3vw, 2.2rem) !important;
+  font-weight: 600 !important;
+  line-height: 1.12 !important;
+  letter-spacing: -0.01em;
   color: var(--text-primary) !important;
 }
 
@@ -158,18 +149,17 @@
   flex: 0 0 auto;
   display: grid;
   place-items: center;
-  border: 1px solid var(--accent-hover);
+  border: 1px solid var(--accent);
   border-radius: 50%;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   cursor: pointer;
-  box-shadow: 0 14px 26px -14px color-mix(in srgb, var(--accent) 90%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.35);
   transition: transform 0.12s ease, background 0.15s ease;
 }
 
-.status-play:hover { background: var(--accent-hover); transform: scale(1.04); }
+.status-play:hover { background: var(--accent-hover); border-color: var(--accent-hover); transform: scale(1.04); }
 .status-play:active { transform: scale(0.96); }
-.status-play:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.status-play:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 3px; }
 .status-play svg { width: 19px; height: 19px; fill: currentColor; display: block; }
 .status-play .ico-pause { display: none; }
 .status-play[data-state="playing"] .ico-play { display: none; }
@@ -184,7 +174,7 @@
   width: 100%;
   height: 4px;
   border-radius: 4px;
-  background: color-mix(in srgb, var(--text-primary) 14%, transparent);
+  background: var(--border);
   outline: none;
   cursor: pointer;
 }
@@ -194,16 +184,16 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--text-primary);
   border: 0;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.08);
 }
 
 .status-bar::-moz-range-thumb {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--text-primary);
   border: 0;
 }
 
@@ -227,23 +217,23 @@
   color: var(--text-secondary);
   text-decoration: none;
   white-space: nowrap;
-  border-radius: 6px;
+  border-radius: 3px;
   background: var(--bg-primary);
   border: 1px solid var(--border);
-  transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
 }
 
 .status-link:hover {
-  color: var(--accent-ink);
-  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
-  background: var(--accent-soft);
+  color: var(--text-primary);
+  border-color: var(--text-primary);
+  background: var(--bg-surface);
   text-decoration: none;
 }
 
 /* ---------- 歌词 ---------- */
 .status-lyrics {
   margin-top: 1rem;
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--bg-surface);
   border: 1px solid var(--border);
   overflow: hidden;
@@ -259,10 +249,10 @@
 }
 
 .status-lyrics-title {
-  font-family: var(--font-brand);
-  font-size: 0.68rem;
+  font-family: var(--font-body);
+  font-size: 0.74rem;
   font-weight: 600;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-muted);
 }
@@ -282,7 +272,7 @@
   width: 14px;
   height: 14px;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--text-primary);
   cursor: pointer;
 }
 
@@ -294,15 +284,16 @@
   scrollbar-width: thin;
 }
 
-.status-ly-line { padding: 0.28rem 0.1rem; border-radius: 6px; cursor: pointer; }
-.status-ly-line:hover { background: var(--glass-soft); }
+.status-ly-line { padding: 0.28rem 0.1rem; border-radius: 3px; cursor: pointer; }
+.status-ly-line:hover { background: rgba(0, 0, 0, 0.04); }
+:root[data-theme="dark"] .status-ly-line:hover { background: rgba(255, 255, 255, 0.05); }
 
 .status-ly-en { display: block; font-size: 0.86rem; line-height: 1.5; color: var(--text-primary); }
 .status-ly-zh { display: block; font-size: 0.77rem; line-height: 1.5; margin-top: 0.1rem; color: var(--text-muted); }
 .status-lyrics.no-zh .status-ly-zh { display: none; }
-.status-ly-line:not(.is-current) { opacity: 0.7; }
-.status-ly-line.is-current .status-ly-en { color: var(--accent-ink); font-weight: 600; }
-.status-ly-line.is-current .status-ly-zh { color: color-mix(in srgb, var(--accent-ink) 72%, var(--text-primary)); }
+.status-ly-line:not(.is-current) { opacity: 0.62; }
+.status-ly-line.is-current .status-ly-en { color: var(--text-primary); font-weight: 600; }
+.status-ly-line.is-current .status-ly-zh { color: var(--text-secondary); }
 
 .status-ly-empty {
   margin: 0;
@@ -317,12 +308,11 @@
   .status-hero {
     grid-template-columns: 1fr;
     gap: 1rem;
-    margin-top: -30px;
     padding: 1rem;
-    border-radius: 14px;
+    margin-bottom: 26px;
   }
   .status-art { max-width: 156px; justify-self: start; margin-left: 0.1rem; }
-  .status-title { font-size: 1.7rem !important; }
+  .status-title { font-size: 1.65rem !important; }
   .status-ly-body { max-height: 150px; }
   .status-link { margin-left: auto; }
 }
