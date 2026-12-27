@@ -1871,10 +1871,20 @@ details .inner a:hover { color: var(--text-primary); }
 
 .footer-col a:hover { text-decoration: underline; }
 
-.footer-bottom {
-  margin-top: 26px;
-  padding-top: 16px;
+.footer-motto {
+  margin: 26px 0 0;
+  padding-top: 22px;
   border-top: 1px solid var(--border);
+  text-align: center;
+  font-family: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", STSong, SimSun, serif;
+  font-size: 0.96rem;
+  letter-spacing: 0.14em;
+  color: var(--text-secondary);
+}
+
+.footer-bottom {
+  margin-top: 14px;
+  padding-top: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
