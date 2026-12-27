@@ -8,11 +8,11 @@ enabled: true
 label: 此刻状态
 
 # 专辑 id（data/albums.yaml 里的 id）
-album: abbey-road
+album: revolver-2022-mix
 
-# 曲目序号（从 1 开始）：Abbey Road 第 2 首 = Something
-track: 2
+# 曲目序号（从 1 开始）：Revolver 第 12 首 = I Want to Tell You
+track: 12
 
 # 简介（支持 Markdown）：可以写这首歌的简介 + 为什么选它
 note: |
-  《Something》是 George Harrison 写给妻子 Pattie Boyd 的歌，也是 Beatles 作品里被翻唱次数最多的曲子之一。同时也是我最喜欢的歌之一。
+  《I Want to Tell You》是 George Harrison 收录在 1966 年专辑《Revolver》中的作品，也是他最坦诚的创作之一：讲述想说出口却始终词不达意的窘迫与真诚。

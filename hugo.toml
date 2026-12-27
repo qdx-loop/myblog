@@ -31,7 +31,7 @@ hasCJKLanguage = true
 
   # 首页信息配置
   [params.homeInfoParams]
-    Title = "I want to tell you"
+    Title = "LS"
     Content = "欢迎来到我的blog"
 
 
