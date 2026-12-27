@@ -511,7 +511,7 @@ body:has(.sz-page-head) .main {
 .page-header h1 svg { width: 0.72em; height: 0.72em; vertical-align: baseline; color: var(--text-primary); }
 .post-description { color: var(--text-muted); font-size: 0.95rem; margin-top: 0.25rem; }
 
-/* ===== 7. 首页主视觉（szhshp：通栏封面 + 居中半透明信息带 + 5×2 栏目网格） ===== */
+/* ===== 7. 首页主视觉（真实宇宙照片 + 居中半透明信息带 + 5×2 栏目网格） ===== */
 .home-hero {
   position: relative;
   display: flex;
@@ -520,28 +520,16 @@ body:has(.sz-page-head) .main {
   min-height: clamp(560px, 80vh, 760px);
   overflow: hidden;
   color: #fff;
-  background: #2a2622;
+  background: #080b12;
   isolation: isolate;
 }
 
-/* 低清缩略图放大模糊铺满整个主视觉（氛围底，不追求画质） */
-.hero-bg-blur {
-  position: absolute;
-  inset: -56px;
-  z-index: -4;
-  background-size: cover;
-  background-position: center;
-  filter: blur(56px) brightness(1.15) saturate(1.1);
-  transform: scale(1.14);
-}
-
-/* 移动端用 contain 把整张封面铺在信息带后面；桌面端改用右侧封面卡片 */
+/* 真实宇宙照片铺满主视觉（cover 裁切，保持氛围） */
 .hero-bg {
   position: absolute;
   inset: 0;
   z-index: -3;
-  display: none;
-  background-size: contain;
+  background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
 }
@@ -551,53 +539,27 @@ body:has(.sz-page-head) .main {
   inset: 0;
   z-index: -2;
   background:
-    linear-gradient(180deg, rgba(0, 0, 0, 0.10) 0%, rgba(0, 0, 0, 0.16) 55%, rgba(0, 0, 0, 0.28) 100%);
+    linear-gradient(180deg, rgba(2, 4, 10, 0.30) 0%, rgba(2, 4, 10, 0.16) 40%, rgba(2, 4, 10, 0.40) 100%);
 }
 
-.home-hero.no-cover { background: linear-gradient(135deg, #3a3632, #1c1a18); }
+.home-hero.no-cover { background: linear-gradient(135deg, #0c1220, #05070d); }
 
 .hero-band {
   position: relative;
   z-index: 1;
   width: 100%;
-  background: rgba(255, 255, 255, 0.08);
-  border-top: 1px solid rgba(255, 255, 255, 0.22);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.22);
-  backdrop-filter: blur(0.5px) saturate(115%);
-  -webkit-backdrop-filter: blur(0.5px) saturate(115%);
-  padding: 34px 0;
+  background: rgba(7, 10, 18, 0.42);
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(6px) saturate(115%);
+  -webkit-backdrop-filter: blur(6px) saturate(115%);
+  padding: 36px 0;
 }
 
 .hero-band-inner {
   max-width: var(--wide-width);
   margin: 0 auto;
   padding: 0 clamp(16px, 4vw, 56px);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: clamp(24px, 3.5vw, 48px);
-}
-
-.hero-main { min-width: 0; }
-
-/* 桌面端：整张高清封面作为独立卡片完整展示 */
-.hero-cover {
-  margin: 0;
-  width: clamp(240px, 26vw, 360px);
-  aspect-ratio: 1 / 1;
-  border-radius: 6px;
-  overflow: hidden;
-  background: #1c1a18;
-  box-shadow:
-    0 28px 64px -28px rgba(0, 0, 0, 0.7),
-    0 0 0 1px rgba(255, 255, 255, 0.16);
-}
-
-.hero-cover img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 .hero-title {
@@ -608,7 +570,7 @@ body:has(.sz-page-head) .main {
   letter-spacing: 0.01em;
   line-height: 1.04 !important;
   color: #ffffff !important;
-  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.35);
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.45);
 }
 
 .hero-sub {
@@ -617,7 +579,7 @@ body:has(.sz-page-head) .main {
   font-weight: 400;
   line-height: 1.5;
   color: rgba(255, 255, 255, 0.92);
-  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35);
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.45);
 }
 
 .hero-sub p { margin: 0; }
@@ -625,7 +587,7 @@ body:has(.sz-page-head) .main {
 .hero-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  margin-top: 28px;
+  margin-top: 30px;
   border-top: 1px solid rgba(255, 255, 255, 0.25);
 }
 
@@ -634,8 +596,8 @@ body:has(.sz-page-head) .main {
   flex-direction: column;
   justify-content: center;
   gap: 2px;
-  min-height: 92px;
-  padding: 14px 14px;
+  min-height: 96px;
+  padding: 16px 18px;
   color: #ffffff;
   border-right: 1px solid rgba(255, 255, 255, 0.16);
   border-bottom: 1px solid rgba(255, 255, 255, 0.16);
@@ -677,8 +639,8 @@ body:has(.sz-page-head) .main {
   font-family: var(--font-mono);
   font-size: 0.72rem;
   letter-spacing: 0.02em;
-  color: rgba(255, 255, 255, 0.74);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+  color: rgba(255, 255, 255, 0.84);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
 }
 
 /* 主视觉下方内容 */
@@ -1981,19 +1943,8 @@ body:has(.vinyl) .site-footer { padding-bottom: 96px; }
   body:has(.vinyl) .site-footer { padding-bottom: 150px; }
 
   .hero-band { padding: 28px 0; }
-  .hero-cover { width: clamp(220px, 26vw, 300px); }
-  .hero-grid a { min-height: 84px; padding: 12px 12px; }
+  .hero-grid a { min-height: 86px; padding: 14px 14px; }
   .home-wrap { padding: 26px 16px 0; }
-}
-
-/* 窄于 820px 时封面卡片放不下 5 列网格：改用整张封面铺底 + 信息带 */
-@media screen and (max-width: 820px) {
-  .hero-band-inner { grid-template-columns: 1fr; gap: 22px; }
-  .hero-main { display: contents; }
-  .hero-copy { order: 1; }
-  .hero-cover { display: none; }
-  .hero-bg { display: block; }
-  .hero-grid { margin-top: 0; order: 2; }
 }
 
 @media screen and (max-width: 768px) {
@@ -2003,7 +1954,7 @@ body:has(.vinyl) .site-footer { padding-bottom: 96px; }
   .hero-band { padding: 26px 0; }
   .hero-title { font-size: clamp(2.2rem, 9vw, 2.9rem) !important; }
   .hero-sub { font-size: 0.98rem; }
-  .hero-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; }
+  .hero-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 24px; }
   .hero-grid a { min-height: 76px; padding: 13px 14px; border-right: 1px solid rgba(255, 255, 255, 0.16); }
   .hero-grid a:nth-child(5n) { border-right: 1px solid rgba(255, 255, 255, 0.16); }
   .hero-grid a:nth-child(2n) { border-right: 0; }
@@ -2081,7 +2032,7 @@ body:has(.vinyl) .site-footer { padding-bottom: 96px; }
   .hero-grid a { min-height: 66px; padding: 11px 12px; }
   .hero-grid a span { font-size: 0.95rem; }
   .hero-grid a small { font-size: 0.58rem; }
-  .hero-caption { display: none; }
+  .hero-caption { right: 12px; bottom: 6px; font-size: 0.58rem; }
 
   .post-row-title { font-size: 1.14rem !important; }
   .post-row-meta { gap: 6px; }
