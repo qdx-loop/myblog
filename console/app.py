@@ -1,6 +1,7 @@
-"""myblog-console — 本地博客控制台 Flask 应用。
+"""myblog-console — 本地/LAN 博客控制台 Flask 应用。
 
-只监听 127.0.0.1，无登录。唯一写盘入口是 resolve()+atomic_write()。
+默认监听 0.0.0.0（仅允许私有网段与回环地址访问，无登录）。
+唯一写盘入口是 resolve()+atomic_write()。
 运行期数据（配置/备份/回收站/askpass）全部放在 ~/.config/myblog-console/。
 """
 
@@ -10,11 +11,13 @@ import argparse
 import atexit
 import collections
 import hashlib
+import ipaddress
 import json
 import mimetypes
 import os
 import re
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -249,14 +252,70 @@ app.config["JSON_AS_ASCII"] = False
 app.json.sort_keys = False
 
 
+def _is_lan_ip(value: str) -> bool:
+    """回环 / RFC1918 私有网段 / 链路本地地址。"""
+    try:
+        addr = ipaddress.ip_address(str(value or "").strip())
+    except ValueError:
+        return False
+    return bool(addr.is_private or addr.is_loopback or addr.is_link_local)
+
+
+def _lan_ip() -> str:
+    """取本机在局域网中的 IPv4 地址（优先真实局域网网卡，避开 tun/198.18 测试网段）。"""
+    exclude = (
+        ipaddress.ip_network("198.18.0.0/15"),
+        ipaddress.ip_network("169.254.0.0/16"),
+    )
+    candidates: list[str] = []
+    try:
+        out = subprocess.run(
+            ["hostname", "-I"], capture_output=True, text=True, timeout=2
+        ).stdout
+        candidates.extend(out.split())
+    except Exception:
+        pass
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            s.connect(("10.255.255.255", 1))
+            candidates.append(s.getsockname()[0])
+        finally:
+            s.close()
+    except OSError:
+        pass
+    for cand in candidates:
+        try:
+            ip = ipaddress.ip_address(cand)
+        except ValueError:
+            continue
+        if ip.version != 4 or ip.is_loopback or ip.is_link_local:
+            continue
+        if any(ip in net for net in exclude):
+            continue
+        return str(ip)
+    return ""
+
+
 @app.before_request
 def _guard():
-    if request.remote_addr not in {"127.0.0.1", "::1"}:
-        return jsonify({"error": "仅允许本机访问"}), 403
-    host = (request.host or "").split(":")[0].lower()
-    if host not in {"127.0.0.1", "localhost", "::1", "[::1]"}:
-        return jsonify({"error": "非法 Host 头"}), 403
-    return None
+    # 允许本机与局域网设备访问（无密码）；公网来源一律拒绝
+    if not _is_lan_ip(request.remote_addr or ""):
+        return jsonify({"error": "仅允许本机或局域网访问"}), 403
+    raw_host = (request.host or "").strip().lower()
+    if raw_host.startswith("["):
+        host = raw_host[1:].split("]", 1)[0]
+    else:
+        host = raw_host.split(":", 1)[0]
+    # 防 DNS rebinding：只接受 localhost / 局域网 IP / 本机名 / .local 等内网域名
+    if (
+        host in {"localhost", "::1"}
+        or host == socket.gethostname().lower()
+        or host.endswith((".local", ".lan", ".home.arpa", ".internal"))
+        or _is_lan_ip(host)
+    ):
+        return None
+    return jsonify({"error": "非法 Host 头"}), 403
 
 
 @app.errorhandler(BadPath)
@@ -344,6 +403,18 @@ def _int_arg(name: str, default: int, lo: int, hi: int) -> int:
 @app.get("/")
 def index():
     return send_from_directory(STATIC, "index.html")
+
+
+@app.get("/editor")
+@app.get("/editor/")
+def editor_page():
+    return send_from_directory(STATIC, "editor.html")
+
+
+@app.get("/images/<path:filename>")
+def site_images(filename):
+    """让控制台/编辑页预览仓库 static/images 下已上传的图片（站点发布路径同为 /images/...）。"""
+    return send_from_directory(ROOT / "static" / "images", filename)
 
 
 # ---------------------------------------------------------------------------
@@ -954,19 +1025,12 @@ def api_fragment_put():
 _SAFE_NAME = re.compile(r"[^A-Za-z0-9._\u4e00-\u9fff-]")
 
 
-@app.post("/api/upload")
-def api_upload():
-    if "file" not in request.files:
-        raise ApiError("缺少 file 字段")
-    f = request.files["file"]
+def _store_upload(f, custom_dir: str = "") -> dict:
+    """保存一个上传文件到 static/images/ 或指定目录，返回路径与站点 URL。"""
     if not f or not f.filename:
         raise ApiError("空文件")
-    custom_dir = (request.form.get("dir") or "").strip()
     now = datetime.now()
-    if custom_dir:
-        reldir = custom_dir.strip("/")
-    else:
-        reldir = f"static/images/{now:%Y}/{now:%m}"
+    reldir = custom_dir.strip("/") if custom_dir else f"static/images/{now:%Y}/{now:%m}"
     dest_dir = resolve(reldir) if reldir else ROOT
     dest_dir.mkdir(parents=True, exist_ok=True)
 
@@ -991,7 +1055,40 @@ def api_upload():
     else:
         url = "/" + rel
     md = f"![{stem}]({url})"
-    return jsonify({"ok": True, "path": rel, "url": url, "markdown": md})
+    return {"path": rel, "url": url, "markdown": md, "stem": stem}
+
+
+@app.post("/api/upload")
+def api_upload():
+    if "file" not in request.files:
+        raise ApiError("缺少 file 字段")
+    info = _store_upload(request.files["file"], (request.form.get("dir") or "").strip())
+    return jsonify({"ok": True, "path": info["path"], "url": info["url"], "markdown": info["markdown"]})
+
+
+@app.post("/api/editor/upload")
+def api_editor_upload():
+    """Vditor 图片上传：支持多文件字段 file[]，返回 Vditor 约定的 JSON。"""
+    files = request.files.getlist("file[]") or request.files.getlist("file")
+    files = [f for f in files if f and f.filename]
+    if not files:
+        return jsonify({"msg": "缺少文件", "code": 1, "data": {"errFiles": [], "succMap": {}}})
+    custom_dir = (request.form.get("dir") or "").strip()
+    succ: dict[str, str] = {}
+    errs: list[str] = []
+    for f in files:
+        try:
+            info = _store_upload(f, custom_dir)
+            succ[f.filename] = info["url"]
+        except Exception:
+            errs.append(f.filename)
+    return jsonify(
+        {
+            "msg": "" if not errs else "部分文件上传失败",
+            "code": 0,
+            "data": {"errFiles": errs, "succMap": succ},
+        }
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1703,7 +1800,7 @@ def _force_kill(proc):
 # ---------------------------------------------------------------------------
 PREVIEW = {
     "proc": None,
-    "url": "http://127.0.0.1:1313/",
+    "url": f"http://{_lan_ip() or '127.0.0.1'}:1313/",
     "log": collections.deque(maxlen=400),
     "lock": threading.Lock(),
 }
@@ -1769,7 +1866,7 @@ def _start_preview() -> dict:
                     "server",
                     "-D",
                     "--bind",
-                    "127.0.0.1",
+                    "0.0.0.0",
                     "--port",
                     "1313",
                     "--disableFastRender",
@@ -1871,18 +1968,23 @@ def main():
         print(f"[ERROR] 不是 git 仓库: {ROOT}", file=sys.stderr)
         sys.exit(2)
 
-    ap = argparse.ArgumentParser(description="myblog 本地控制台")
+    ap = argparse.ArgumentParser(description="myblog 本地/局域网控制台")
+    ap.add_argument("--host", default=os.environ.get("HOST", "0.0.0.0"), help="监听地址（默认 0.0.0.0，允许局域网访问）")
     ap.add_argument("--port", type=int, default=int(CONFIG.get("port", 8787)))
     ap.add_argument("--no-open", action="store_true", help="启动后不自动打开浏览器")
     args = ap.parse_args()
 
     url = f"http://127.0.0.1:{args.port}"
-    print(f"控制台: {url}")
+    lan = _lan_ip()
+    print(f"控制台（本机）: {url}")
+    if lan:
+        print(f"控制台（局域网）: http://{lan}:{args.port}")
+    print(f"监听地址: {args.host}:{args.port}")
     print(f"仓库根: {ROOT}")
     if not args.no_open:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
 
-    app.run(host="127.0.0.1", port=args.port, debug=False, threaded=True)
+    app.run(host=args.host, port=args.port, debug=False, threaded=True)
 
 
 if __name__ == "__main__":

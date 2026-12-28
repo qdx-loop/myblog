@@ -133,11 +133,12 @@
 
       <div class="pane pane-main">
         <div class="toolbar">
-          <button class="btn btn-primary" id="post-save" type="button">保存</button>
-          <button class="btn" id="post-new" type="button">新建</button>
-          <button class="btn" id="post-upload" type="button">上传图片</button>
-          <button class="btn" id="post-copy-path" type="button">复制路径</button>
-          <button class="btn btn-danger" id="post-delete" type="button">删除</button>
+          <button class="btn btn-primary" id="post-new" type="button">新建文章</button>
+          <a class="btn" href="/editor">打开独立编辑页</a>
+          <button class="btn btn-primary" id="post-save" type="button" hidden>保存</button>
+          <button class="btn" id="post-upload" type="button" hidden>上传图片</button>
+          <button class="btn" id="post-copy-path" type="button" hidden>复制路径</button>
+          <button class="btn btn-danger" id="post-delete" type="button" hidden>删除</button>
           <input type="file" id="post-file" accept="image/*" multiple hidden>
           <span class="toolbar-sep" aria-hidden="true"></span>
           <span id="post-path" class="path-label mono muted">未选择文章</span>
@@ -146,8 +147,8 @@
 
         <div class="editor-body">
           <div class="empty-state" id="post-empty">
-            <p>从左侧选择一篇文章开始编辑，或点击「新建」创建新文章。</p>
-            <p class="muted">正文支持 Markdown，改动后会自动保存（约 1 秒）；也可以 <kbd>Ctrl</kbd>+<kbd>S</kbd> 立即保存。图片可直接拖进编辑框上传。</p>
+            <p>文章在<strong>独立的大编辑页面</strong>中编辑（Vditor 即时渲染 Markdown）。</p>
+            <p class="muted">点击左侧任意文章即可打开；也可以点「新建文章」，或直接访问 <a href="/editor">/editor</a>。编辑页会自动保存，局域网设备也能直接访问。</p>
           </div>
 
           <form id="post-form" class="post-form" hidden>

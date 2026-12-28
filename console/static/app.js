@@ -1219,7 +1219,10 @@ function renderPostList() {
     meta.appendChild(make("span", "", `${words} 字`));
     if (p.tags && p.tags.length) meta.appendChild(make("span", "", "# " + p.tags.slice(0, 3).join(" ")));
     btn.appendChild(meta);
-    btn.addEventListener("click", () => guard(() => openPost(p.path)));
+    btn.title = "在独立编辑页中打开";
+    btn.addEventListener("click", () => {
+      location.href = "/editor?path=" + encodeURIComponent(p.path);
+    });
     li.appendChild(btn);
     ul.appendChild(li);
   }
@@ -1986,9 +1989,7 @@ async function newPostDialog() {
     filename: "",
   });
   toastOk(`已创建 ${created.path}`);
-  await reloadPosts();
-  await openPost(created.path);
-  $("pm-title").focus();
+  location.href = "/editor?path=" + encodeURIComponent(created.path);
 }
 
 async function deleteCurrentPost() {

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>编辑文章 · 博客控制台</title>
+<link rel="stylesheet" href="/static/vendor/vditor/dist/index.css">
+<link rel="stylesheet" href="/static/editor.css">
+</head>
+<body class="ed-body">
+
+<header class="ed-bar">
+  <a class="ed-back" href="/#/posts" title="返回控制台文章列表">← 控制台</a>
+  <div class="ed-title-wrap">
+    <input id="ed-title" class="ed-title-input" type="text" placeholder="文章标题" autocomplete="off" spellcheck="false" disabled>
+    <div class="ed-pathline">
+      <span id="ed-path" class="ed-path">未选择文章</span>
+      <span id="ed-draft" class="ed-badge" hidden>草稿</span>
+      <span id="ed-dirty" class="ed-dirty" hidden>未保存</span>
+    </div>
+  </div>
+  <div class="ed-actions">
+    <span id="ed-status" class="ed-status" data-state="idle">就绪</span>
+    <button id="ed-meta-toggle" class="ed-btn" type="button" aria-expanded="false" aria-controls="ed-meta" disabled>文章信息</button>
+    <button id="ed-save" class="ed-btn ed-btn-primary" type="button" disabled title="保存（Ctrl+S）">保存</button>
+  </div>
+</header>
+
+<div id="ed-conflict" class="ed-conflict" role="alert" hidden>
+  <span class="ed-conflict-msg" id="ed-conflict-msg">文件已被外部修改，自动保存已暂停。</span>
+  <button id="ed-conflict-reload" class="ed-btn ed-btn-sm" type="button">载入磁盘版本</button>
+  <button id="ed-conflict-overwrite" class="ed-btn ed-btn-sm ed-btn-danger" type="button">覆盖磁盘</button>
+</div>
+
+<main class="ed-main">
+  <div id="vditor" class="ed-vditor" aria-label="Markdown 编辑器"></div>
+
+  <div id="ed-loading" class="ed-overlay">
+    <div class="ed-overlay-card">
+      <div class="ed-spinner" aria-hidden="true"></div>
+      <p id="ed-loading-text">正在载入编辑器…</p>
+    </div>
+  </div>
+
+  <div id="ed-start" class="ed-overlay" hidden>
+    <div class="ed-start-card">
+      <h1 id="ed-start-title">选择一篇文章开始编辑</h1>
+      <p class="ed-start-sub">独立编辑页面 · Vditor Markdown 编辑器（即时渲染）</p>
+      <div class="ed-new-row">
+        <input id="ed-new-title" class="ed-input" type="text" placeholder="新文章标题" autocomplete="off">
+        <button id="ed-new-create" class="ed-btn ed-btn-primary" type="button">新建文章</button>
+      </div>
+      <ul id="ed-post-list" class="ed-post-list"></ul>
+      <p class="ed-start-foot"><a href="/#/posts">返回控制台文章列表</a></p>
+    </div>
+  </div>
+</main>
+
+<div id="ed-backdrop" class="ed-backdrop" hidden></div>
+<aside id="ed-meta" class="ed-meta" aria-label="文章信息" hidden>
+  <div class="ed-meta-head">
+    <h2>文章信息</h2>
+    <button id="ed-meta-close" class="ed-icon-btn" type="button" aria-label="关闭">×</button>
+  </div>
+  <div class="ed-meta-body">
+    <label class="ed-field">
+      <span class="ed-label">日期 date</span>
+      <input id="em-date" class="ed-input ed-mono" type="datetime-local" step="1">
+    </label>
+    <div class="ed-field-row">
+      <label class="ed-field">
+        <span class="ed-label">权重 weight</span>
+        <input id="em-weight" class="ed-input ed-mono" type="number" step="1" min="0" placeholder="留空不设置">
+      </label>
+      <label class="ed-field">
+        <span class="ed-label">作者 author</span>
+        <input id="em-author" class="ed-input" type="text" autocomplete="off">
+      </label>
+    </div>
+    <label class="ed-field ed-check">
+      <input id="em-draft" type="checkbox">
+      <span>草稿 draft（不发布到正式文章列表）</span>
+    </label>
+    <label class="ed-field">
+      <span class="ed-label">标签 tags（逗号分隔）</span>
+      <input id="em-tags" class="ed-input" type="text" list="dl-tags" autocomplete="off" placeholder="AI, 笔记">
+    </label>
+    <label class="ed-field">
+      <span class="ed-label">分类 categories（逗号分隔）</span>
+      <input id="em-categories" class="ed-input" type="text" list="dl-categories" autocomplete="off" placeholder="其它">
+    </label>
+    <label class="ed-field">
+      <span class="ed-label">摘要 description</span>
+      <textarea id="em-description" class="ed-input ed-textarea" rows="3"></textarea>
+    </label>
+    <div class="ed-meta-path">
+      <span class="ed-label">文件路径</span>
+      <code id="em-path">—</code>
+    </div>
+  </div>
+  <div class="ed-meta-foot">
+    <button id="ed-delete" class="ed-btn ed-btn-danger" type="button">删除文章</button>
+  </div>
+</aside>
+
+<div id="ed-toast" class="ed-toast" role="status" aria-live="polite" hidden></div>
+<datalist id="dl-tags"></datalist>
+<datalist id="dl-categories"></datalist>
+
+<script src="/static/vendor/vditor/dist/index.min.js"></script>
+<script src="/static/editor.js"></script>
+</body>
+</html>

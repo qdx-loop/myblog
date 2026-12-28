@@ -2,7 +2,7 @@
 
 给 `/home/qdx/myblog`（Hugo + Blowfish）用的本机浏览器控制台：写文章、可视化改设置、一键构建校验并提交推送、管理文件、查看 Git、实时预览。
 
-- 只监听 `127.0.0.1:8787`，无登录（非本机来源与非法 Host 头一律 403）。
+- 默认监听 `0.0.0.0:8787`，无登录：本机与局域网设备均可访问（仅放行回环/私有网段来源，公网来源与非法 Host 头返回 403）。
 - 零外部依赖安装：优先用系统 `python3`（本机已装 Flask + PyYAML），缺失时 `run.sh` 自建 `.venv` 兜底。前端原生 HTML/CSS/JS，无 CDN、无 npm、无构建步骤。
 - 不含任何凭据。GitHub token（可选）只存在仓库外的 `~/.config/myblog-console/config.json`（权限 0600）。
 
@@ -14,32 +14,37 @@ bash console/run.sh --no-open  # 只启动，不打开浏览器
 PORT=9000 bash console/run.sh  # 换端口
 ```
 
-然后浏览器访问 `http://127.0.0.1:8787`。停止：终端按 `Ctrl-C`（会顺带关掉预览用的 `hugo server`）。
+然后浏览器访问 `http://127.0.0.1:8787`；同一局域网内的其它设备访问 `http://<本机局域网IP>:8787`（启动日志会打印局域网地址）。停止：终端按 `Ctrl-C`（会顺带关掉预览用的 `hugo server`）。
 
-环境变量 `MYBLOG_ROOT` 可覆盖仓库根（默认 `/home/qdx/myblog`）。
+`--host 127.0.0.1` 可改回仅本机监听。环境变量 `MYBLOG_ROOT` 可覆盖仓库根（默认 `/home/qdx/myblog`）。
 
 ## 七个标签页
 
 | 标签 | 作用 |
 |---|---|
 | 仪表盘 | 站点信息（标题、baseURL、文章/草稿数、Hugo 版本、分支、最近提交）+ 快捷按钮（新建文章 / 构建校验 / 启动预览） |
-| 文章 | 左侧列表（搜索、仅草稿、按日期倒序），右侧 front matter 表单 + CodeMirror Markdown 编辑器 + 实时预览；新建/保存/删除/上传图片；改动后约 1.2 秒自动保存，`Ctrl+S` 立即保存 |
+| 文章 | 左侧列表（搜索、仅草稿、按日期倒序）；点击文章或「新建文章」进入独立大页面编辑器 `/editor`（Vditor 即时渲染，自动保存、`Ctrl+S`、图片上传、文章信息抽屉、冲突处理） |
 | 设置 | 通用 TOML 配置编辑器：左侧列出磁盘上存在的配置文件（根 `hugo.toml`，或 Blowfish 的 `config/_default/*.toml`），右侧表单模式按 `[table]` 分组可视化改值（保留注释），或原文模式整文件编辑 + 校验；**全站通告**面板；每个文件独立的备份列表可恢复 |
 | 文件 | 全仓库目录树、按后缀高亮的编辑器、二进制下载、新建/重命名/删除（回收站）、全文搜索（命中行自动定位高亮） |
-| 预览 | 启停 `hugo server`（`127.0.0.1:1313`），内嵌 iframe 看真实站点 |
+| 预览 | 启停 `hugo server`（`0.0.0.0:1313`，局域网可访问），内嵌 iframe 看真实站点 |
 | 发布 | 提交信息、范围（仅 posts / 全部）、构建校验选项、演练模式；开始发布 / 连通性测试 / 拉取合并 / 强制推送，带实时日志 |
 | Git | `git status` 变更列表（看 diff、单文件回滚）、最近提交（看 `git show`）、领先/落后计数 |
 
 ## 编辑器
 
-文章正文与文件编辑器用 **CodeMirror 5.65.16**（MIT），已随仓库放在 `console/static/vendor/codemirror/`，**不依赖 CDN/npm**。
+**文章编辑页 `/editor`** 是独立的大页面，使用 **Vditor 4.0.1**（MIT，即时渲染 / IR 模式，Typora 式所见即所得），已随仓库放在 `console/static/vendor/vditor/`，**不依赖 CDN/npm**。
 
-- 按文件后缀自动选高亮：Markdown 用 `gfm`（标题/粗体/代码/引用/列表分色），`toml`、`yaml`、`json`、`js`、`css`、`html`、`xml`、`sh` 同理。
-- 行号、当前行高亮、括号匹配、自动闭合括号、Markdown 列表回车续写。
-- 快捷键：`Ctrl+S` 保存、`Ctrl+F` 查找、`Shift+Ctrl+F` 替换、`Ctrl+/` 切换注释、`Ctrl+B` 粗体、`Ctrl+I` 斜体、`Tab`/`Shift+Tab` 缩进。
-- 工具栏：粗体、斜体、标题、行内代码、代码块、链接、图片、无序列表、有序列表、引用、分隔线。
-- 图片可直接拖到编辑器里上传并插入 Markdown；正文下方实时预览与字数统计。
+- 从控制台文章列表点击任意文章，或点击「新建文章」进入编辑页；也可直接打开 `http://<本机IP>:8787/editor` 选择文章。
+- 工具栏：标题、粗体、斜体、删除线、链接、列表、任务列表、缩进、引用、分隔线、代码、行内代码、上传图片、表格、撤销重做、大纲、模式切换、全屏、预览。
+- 文章信息抽屉：日期、权重、作者、草稿、标签、分类、摘要、文件路径；标题直接在顶栏修改。
+- 图片上传走 `/api/editor/upload`（存到 `static/images/YYYY/MM`，站点发布路径 `/images/...`，控制台通过 `/images/<path>` 直接预览）；支持拖入/粘贴图片。
+- 自动保存（约 1.2 秒防抖）、`Ctrl+S` 立即保存、外部修改检测与冲突横幅（载入磁盘版本 / 覆盖磁盘）、离开未保存提示、字数统计。
 - 单换行即换行：`markup.goldmark.renderer.hardWraps = true`（PaperMod 在根 `hugo.toml`，Blowfish 在 `config/_default/markup.toml`），控制台预览与站点渲染一致。
+
+**文件页编辑器**仍用 **CodeMirror 5.65.16**（MIT，`console/static/vendor/codemirror/`）：
+
+- 按文件后缀自动选高亮：Markdown 用 `gfm`，`toml`、`yaml`、`json`、`js`、`css`、`html`、`xml`、`sh` 同理。
+- 行号、当前行高亮、括号匹配、自动闭合括号、`Ctrl+S` 保存、`Ctrl+F` 查找、`Shift+Ctrl+F` 替换、`Ctrl+/` 切换注释。
 - 文件页搜索命中行会自动选中并短暂高亮；二进制文件显示「不可编辑」+ 下载链接。
 
 ## 全站通告
@@ -217,7 +222,9 @@ console/
 ├── run.sh            启动器
 ├── README.md         本文件
 └── static/
-    ├── index.html / app.js / style.css   前端
-    └── vendor/codemirror/                CodeMirror 5.65.16（MIT，本地）
+    ├── index.html / app.js / style.css   控制台前端
+    ├── editor.html / editor.js / editor.css   独立文章编辑页（Vditor）
+    ├── vendor/codemirror/                CodeMirror 5.65.16（MIT，本地，文件页）
+    └── vendor/vditor/                    Vditor 4.0.1（MIT，本地，文章编辑页）
 
 ```
