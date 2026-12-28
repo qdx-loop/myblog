@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import argparse
 import atexit
+import base64
 import collections
 import hashlib
+import hmac
 import ipaddress
 import json
 import mimetypes
@@ -51,6 +53,8 @@ STATIC = HERE / "static"
 
 CONFIG_DIR = Path(os.path.expanduser("~/.config/myblog-console"))
 CONFIG_FILE = CONFIG_DIR / "config.json"
+PUBLIC_AUTH_FILE = CONFIG_DIR / "public-auth.json"
+PUBLIC_HOST = os.environ.get("MYBLOG_PUBLIC_HOST", "console.lssx.de5.net").strip().lower()
 BACKUP_DIR = CONFIG_DIR / "backups"
 TRASH_DIR = CONFIG_DIR / "trash"
 BACKUP_KEEP = 10      # 每个配置文件最多保留的备份份数
@@ -297,16 +301,50 @@ def _lan_ip() -> str:
     return ""
 
 
+def _request_host() -> str:
+    raw = (request.host or "").strip().lower()
+    if raw.startswith("["):
+        return raw[1:].split("]", 1)[0]
+    return raw.split(":", 1)[0]
+
+
+def _public_auth_ok() -> bool:
+    """校验 Cloudflare Tunnel 公网入口的 HTTP Basic 凭据。"""
+    raw = request.headers.get("Authorization", "")
+    if not raw.startswith("Basic "):
+        return False
+    try:
+        decoded = base64.b64decode(raw[6:]).decode("utf-8")
+        user, password = decoded.split(":", 1)
+        auth = json.loads(PUBLIC_AUTH_FILE.read_text(encoding="utf-8"))
+        salt = bytes.fromhex(auth["salt"])
+        expected = bytes.fromhex(auth["hash"])
+        iterations = int(auth.get("iterations", 200000))
+    except Exception:
+        return False
+    if user != auth.get("username"):
+        return False
+    actual = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
+    return hmac.compare_digest(actual, expected)
+
+
 @app.before_request
 def _guard():
-    # 允许本机与局域网设备访问（无密码）；公网来源一律拒绝
+    host = _request_host()
+    # Cloudflare Tunnel 来的请求:host 是公网子域,或带有 Cloudflare 的客户端 IP 头。
+    # 公网入口必须 Basic 认证;局域网/本机仍然免密。
+    is_tunnel = host == PUBLIC_HOST or request.headers.get("Cf-Connecting-Ip") is not None
+    if is_tunnel:
+        if _public_auth_ok():
+            return None
+        resp = jsonify({"error": "需要登录"})
+        resp.status_code = 401
+        resp.headers["WWW-Authenticate"] = 'Basic realm="myblog console", charset="UTF-8"'
+        return resp
+
+    # 允许本机与局域网设备访问（无密码）；其他来源一律拒绝
     if not _is_lan_ip(request.remote_addr or ""):
         return jsonify({"error": "仅允许本机或局域网访问"}), 403
-    raw_host = (request.host or "").strip().lower()
-    if raw_host.startswith("["):
-        host = raw_host[1:].split("]", 1)[0]
-    else:
-        host = raw_host.split(":", 1)[0]
     # 防 DNS rebinding：只接受 localhost / 局域网 IP / 本机名 / .local 等内网域名
     if (
         host in {"localhost", "::1"}
