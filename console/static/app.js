@@ -915,6 +915,8 @@ const STATE = {
   fragments: [],
   fragmentsLoaded: false,
   fragEditing: null,
+  fragEditor: null,
+  fragEditorPromise: null,
   fragSnapshot: "",
   currentFile: null,
   fileSnapshot: "",
@@ -2122,14 +2124,122 @@ function renderFragments() {
     actions.appendChild(del);
     head.appendChild(actions);
     item.appendChild(head);
-    item.appendChild(make("div", "fr-item-body", f.text || ""));
+    const body = make("div", "fr-item-body");
+    body.innerHTML = renderMarkdown(f.text || "");
+    item.appendChild(body);
     host.appendChild(item);
   }
   $("fr-count").textContent = `共 ${list.length} 条片语`;
 }
 
+/** 片语编辑器的 Vditor 实例（懒加载；Vditor 不可用时退回 textarea） */
+function ensureFragEditor() {
+  if (STATE.fragEditor) return Promise.resolve(STATE.fragEditor);
+  if (STATE.fragEditorPromise) return STATE.fragEditorPromise;
+  STATE.fragEditorPromise = new Promise((resolve) => {
+    const host = $("fr-editor");
+    if (!host) {
+      resolve(null);
+      return;
+    }
+    if (typeof window.Vditor !== "function") {
+      const ta = document.createElement("textarea");
+      ta.id = "fr-text";
+      ta.className = "textarea fr-textarea";
+      ta.rows = 5;
+      ta.maxLength = 5000;
+      ta.placeholder = "写点什么…（Markdown，Ctrl+Enter 发布）";
+      host.appendChild(ta);
+      ta.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+          e.preventDefault();
+          guard(submitFragment);
+        }
+      });
+      STATE.fragEditor = {
+        getValue: () => ta.value,
+        setValue: (v) => { ta.value = v || ""; },
+        focus: () => ta.focus(),
+      };
+      resolve(STATE.fragEditor);
+      return;
+    }
+    let vd = null;
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      STATE.fragEditor = vd;
+      resolve(vd);
+    };
+    vd = new Vditor("fr-editor", {
+      cdn: "/static/vendor/vditor",
+      mode: "ir",
+      theme: "dark",
+      icon: "ant",
+      height: 300,
+      value: "",
+      placeholder: "写点什么…（支持 Markdown，Ctrl+Enter 发布，可拖入图片）",
+      cache: { enable: false },
+      outline: { enable: false },
+      toolbar: [
+        "headings",
+        "bold",
+        "italic",
+        "strike",
+        "link",
+        "|",
+        "list",
+        "ordered-list",
+        "check",
+        "quote",
+        "line",
+        "code",
+        "inline-code",
+        "|",
+        "upload",
+        "table",
+        "|",
+        "undo",
+        "redo",
+        "|",
+        "preview",
+        "fullscreen",
+      ],
+      toolbarConfig: { hide: false, pin: true },
+      counter: { enable: true, type: "markdown" },
+      preview: {
+        delay: 300,
+        maxWidth: 900,
+        mode: "both",
+        theme: { current: "dark", path: "/static/vendor/vditor/dist/css/content-theme" },
+        hljs: { style: "github-dark", lineNumber: true },
+        markdown: { toc: false, codeBlockPreview: true, mathBlockPreview: true },
+      },
+      upload: {
+        url: "/api/editor/upload",
+        fieldName: "file[]",
+        multiple: true,
+        accept: "image/*",
+        max: 15 * 1024 * 1024,
+        error: (msg) => toastError("图片上传失败：" + (msg || "未知错误")),
+      },
+      after: () => finish(),
+    });
+    // 兜底：极端情况下 after 不触发
+    setTimeout(finish, 4000);
+  });
+  return STATE.fragEditorPromise;
+}
+
 function fragFormValues() {
-  return { text: $("fr-text").value, date: $("fr-date").value };
+  let text = "";
+  if (STATE.fragEditor) {
+    try { text = STATE.fragEditor.getValue(); } catch (err) { text = ""; }
+  } else if ($("fr-text")) {
+    text = $("fr-text").value;
+  }
+  return { text: String(text || ""), date: $("fr-date").value };
 }
 
 function fragFormSnapshot() {
@@ -2151,29 +2261,37 @@ async function promptOpenFragment(frag) {
     );
     if (!res.ok) return;
   }
-  openFragmentComposer(frag);
+  await openFragmentComposer(frag);
 }
 
-function openFragmentComposer(frag) {
+async function openFragmentComposer(frag) {
   const isEdit = !!(frag && frag.path);
   STATE.fragEditing = isEdit ? { ...frag } : null;
   $("fr-composer").hidden = false;
   $("fr-composer-title").textContent = isEdit ? "编辑片语" : "新建片语";
   $("fr-composer-badge").hidden = !isEdit;
   $("fr-submit").textContent = isEdit ? "保存修改" : "发布";
-  $("fr-text").value = isEdit ? frag.text || "" : "";
   $("fr-date").value = isEdit ? toLocalInput(frag.date) : "";
+  const editor = await ensureFragEditor();
+  if ($("fr-composer").hidden) return;
+  if (editor) editor.setValue(isEdit ? frag.text || "" : "", true);
   STATE.fragSnapshot = fragFormSnapshot();
   renderFragments();
   $("fr-composer").scrollIntoView({ block: "nearest", behavior: "smooth" });
-  $("fr-text").focus();
+  if (editor) {
+    try { editor.focus(); } catch (err) {}
+  }
 }
 
 function closeFragmentComposer() {
   STATE.fragEditing = null;
   STATE.fragSnapshot = "";
   $("fr-composer").hidden = true;
-  $("fr-text").value = "";
+  if (STATE.fragEditor) {
+    try { STATE.fragEditor.setValue("", true); } catch (err) {}
+  } else if ($("fr-text")) {
+    $("fr-text").value = "";
+  }
   $("fr-date").value = "";
   renderFragments();
 }
@@ -2182,10 +2300,14 @@ let savingFragment = false;
 
 async function submitFragment() {
   if (savingFragment) return;
-  const text = $("fr-text").value.trim();
+  const text = fragFormValues().text.trim();
   if (!text) {
     toastError("片语内容不能为空");
-    $("fr-text").focus();
+    if (STATE.fragEditor) {
+      try { STATE.fragEditor.focus(); } catch (err) {}
+    } else if ($("fr-text")) {
+      $("fr-text").focus();
+    }
     return;
   }
   if (text.length > 5000) {
@@ -4039,12 +4161,12 @@ function bindEvents() {
   $("fr-new").addEventListener("click", () => guard(() => promptOpenFragment(null)));
   $("fr-cancel").addEventListener("click", () => closeFragmentComposer());
   $("fr-submit").addEventListener("click", () => guard(submitFragment));
-  $("fr-text").addEventListener("keydown", (e) => {
+  $("fr-editor").addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
       e.preventDefault();
       guard(submitFragment);
     }
-  });
+  }, true);
 
   /* --- 设置 --- */
   $("set-mode-form").addEventListener("click", () => setSettingsMode("form"));

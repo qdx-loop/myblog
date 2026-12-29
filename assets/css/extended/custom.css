@@ -694,6 +694,7 @@ body:has(.sz-page-head) .pagination {
 }
 
 .post-row {
+  position: relative;
   display: grid;
   grid-template-columns: 104px minmax(0, 1fr);
   gap: 20px;
@@ -753,6 +754,20 @@ body:has(.sz-page-head) .pagination {
   text-underline-offset: 4px;
 }
 
+/* 整块文章区域都可点击：标题链接的伪元素覆盖整行，元信息链接抬到上层 */
+.post-row-title a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.post-row:hover .post-row-title a {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
 .post-row-meta {
   display: flex;
   align-items: center;
@@ -761,6 +776,11 @@ body:has(.sz-page-head) .pagination {
   flex: 0 0 auto;
   margin-left: auto;
   padding-top: 4px;
+}
+
+.post-row-meta a {
+  position: relative;
+  z-index: 2;
 }
 
 .post-row-comments {

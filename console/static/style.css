@@ -1391,6 +1391,88 @@ pre.log-sm { max-height: 100%; min-height: 120px; }
 /* ---------- 片语 ---------- */
 .fr-composer { border-color: rgba(59, 130, 246, 0.4); }
 .fr-textarea { min-height: 106px; font-size: 14px; line-height: 1.65; }
+.fr-editor { min-height: 240px; }
+.fr-editor textarea.fr-textarea { min-height: 180px; }
+.fr-editor .vditor {
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  overflow: hidden;
+}
+.fr-editor .vditor--dark {
+  --border-color: var(--border);
+  --second-color: rgba(185, 185, 185, 0.32);
+  --panel-background-color: var(--panel-2);
+  --panel-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+  --toolbar-background-color: var(--panel);
+  --toolbar-icon-color: #aab2bd;
+  --toolbar-icon-hover-color: var(--fg);
+  --textarea-background-color: var(--bg);
+  --textarea-text-color: var(--fg);
+  --count-background-color: rgba(59, 130, 246, 0.3);
+  --blockquote-color: var(--fg-dim);
+  --blockquote-border-color: var(--border);
+  --blockquote-text-color: var(--fg-dim);
+  --ir-heading-color: #93c5fd;
+  --ir-title-color: #aab2bd;
+  --ir-bi-color: #e5e6a8;
+  --ir-link-color: #93c5fd;
+  --ir-bracket-color: #7aa2f7;
+  --ir-paren-color: #9ece6a;
+}
+.fr-editor .vditor-toolbar {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+.fr-editor .vditor-toolbar__item { margin: 1px; }
+.fr-editor .vditor-toolbar__item .vditor-tooltipped {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+}
+.fr-editor .vditor-content { background: var(--bg); }
+.fr-editor .vditor-ir,
+.fr-editor .vditor-wysiwyg {
+  background: var(--bg);
+  overflow: auto;
+}
+.fr-editor .vditor-ir pre.vditor-reset,
+.fr-editor .vditor-wysiwyg pre.vditor-reset,
+.fr-editor .vditor-sv {
+  max-width: none;
+  margin: 0;
+  padding: 14px 16px 36px !important;
+  background: var(--bg) !important;
+  color: var(--fg);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.fr-editor .vditor-ir pre.vditor-reset h1,
+.fr-editor .vditor-ir pre.vditor-reset h2,
+.fr-editor .vditor-ir pre.vditor-reset h3 { color: var(--fg); }
+.fr-editor .vditor-ir pre.vditor-reset a,
+.fr-editor .vditor-preview a { color: #93c5fd; }
+.fr-editor .vditor-ir pre.vditor-reset code:not(.hljs):not(.highlight-chroma) {
+  background: var(--panel-2);
+  color: #f3c6c6;
+}
+.fr-editor .vditor-ir pre.vditor-reset pre > code {
+  background: #0f1116;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+.fr-editor .vditor-ir pre.vditor-reset blockquote {
+  border-left: 3px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--fg-dim);
+}
+.fr-editor .vditor-counter {
+  color: var(--muted);
+  background-color: var(--panel) !important;
+}
 .fr-composer-foot {
   display: flex;
   align-items: center;
@@ -1436,11 +1518,60 @@ pre.log-sm { max-height: 100%; min-height: 120px; }
 .fr-item-actions { margin-left: auto; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .fr-item-body {
   font-size: 13.5px;
-  line-height: 1.68;
+  line-height: 1.7;
   color: var(--fg);
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.fr-item-body > :first-child { margin-top: 0; }
+.fr-item-body > :last-child { margin-bottom: 0; }
+.fr-item-body p { margin: 0.45em 0; }
+.fr-item-body h1,
+.fr-item-body h2,
+.fr-item-body h3,
+.fr-item-body h4,
+.fr-item-body h5,
+.fr-item-body h6 {
+  margin: 0.7em 0 0.35em;
+  line-height: 1.35;
+}
+.fr-item-body h1 { font-size: 1.22em; }
+.fr-item-body h2 { font-size: 1.14em; }
+.fr-item-body h3 { font-size: 1.06em; }
+.fr-item-body h4, .fr-item-body h5, .fr-item-body h6 { font-size: 1em; }
+.fr-item-body ul, .fr-item-body ol { margin: 0.5em 0; padding-left: 1.5em; }
+.fr-item-body li { margin: 0.2em 0; }
+.fr-item-body code {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  padding: 1px 5px;
+  font-size: 0.9em;
+  color: #e3c9a0;
+}
+.fr-item-body pre {
+  margin: 0.7em 0;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  overflow-x: auto;
+}
+.fr-item-body pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--fg);
+  font-size: 12.6px;
+  line-height: 1.6;
+}
+.fr-item-body blockquote {
+  margin: 0.7em 0;
+  padding: 2px 0 2px 13px;
+  border-left: 2px solid var(--accent);
+  color: var(--fg-dim);
+}
+.fr-item-body hr { border: 0; border-top: 1px solid var(--border); margin: 1em 0; }
+.fr-item-body a { color: #7fb0ff; text-decoration: underline; text-underline-offset: 2px; }
+.fr-item-body img { max-width: 100%; border-radius: var(--r-sm); }
 .fr-empty {
   padding: 26px 14px;
   border: 1px dashed var(--border);
