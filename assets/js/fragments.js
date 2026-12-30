@@ -4,6 +4,22 @@
 
   var app = document.getElementById("fragmentsApp");
   if (!app) return;
+
+  /* 整张卡片可点击进入详情；卡片内的链接、按钮和文字选择不受影响 */
+  app.addEventListener("click", function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var target = e.target;
+    if (!(target instanceof Element)) return;
+    var card = target.closest(".frag-card[data-href]");
+    if (!card) return;
+    if (target.closest("a, button, input, textarea, select, label")) return;
+    try {
+      if (String(window.getSelection()).trim()) return;
+    } catch (err) {}
+    var href = card.getAttribute("data-href");
+    if (href) window.location.href = href;
+  });
+
   var links = Array.prototype.slice.call(app.querySelectorAll(".frag-comments[data-frag-url]"));
   if (!links.length) return;
   var server = (app.getAttribute("data-server") || "").replace(/\/+$/, "");

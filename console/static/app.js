@@ -799,6 +799,18 @@ function renderMarkdown(src) {
   let inCode = false;
   let codeBuf = [];
 
+  const splitTableRow = (line) => {
+    let s = String(line || "").trim();
+    if (s.startsWith("|")) s = s.slice(1);
+    if (s.endsWith("|")) s = s.slice(0, -1);
+    return s.split("|").map((c) => c.trim());
+  };
+  const isTableSep = (line) => {
+    if (!String(line || "").includes("|")) return false;
+    const cells = splitTableRow(line);
+    return cells.length > 0 && cells.every((c) => /^:?-{3,}:?$/.test(c));
+  };
+
   const closeList = () => {
     if (listType) {
       out.push(`</${listType}>`);
@@ -831,7 +843,9 @@ function renderMarkdown(src) {
     closeQuote();
   };
 
-  for (const rawLine of escapeHtml(src || "").split("\n")) {
+  const lines = escapeHtml(src || "").split("\n");
+  for (let li = 0; li < lines.length; li++) {
+    const rawLine = lines[li];
     const line = rawLine.replace(/\s+$/, "");
 
     if (inCode) {
@@ -847,6 +861,30 @@ function renderMarkdown(src) {
     if (/^```/.test(line.trim())) {
       flushAll();
       inCode = true;
+      continue;
+    }
+
+    if (line.includes("|") && li + 1 < lines.length && isTableSep(lines[li + 1])) {
+      flushAll();
+      const header = splitTableRow(line);
+      const aligns = splitTableRow(lines[li + 1]).map((c) => {
+        const left = c.startsWith(":");
+        const right = c.endsWith(":");
+        return left && right ? "center" : right ? "right" : left ? "left" : "";
+      });
+      const alignAttr = (i) => (aligns[i] ? ` style="text-align:${aligns[i]}"` : "");
+      let table = "<table><thead><tr>" + header.map((c, i) => `<th${alignAttr(i)}>${inline(c)}</th>`).join("") + "</tr></thead><tbody>";
+      li += 2;
+      while (li < lines.length) {
+        const rowLine = lines[li].replace(/\s+$/, "");
+        if (!rowLine.trim() || !rowLine.includes("|")) { li--; break; }
+        if (isTableSep(rowLine)) { li++; continue; }
+        const cells = splitTableRow(rowLine);
+        table += "<tr>" + header.map((_h, i) => `<td${alignAttr(i)}>${inline(cells[i] || "")}</td>`).join("") + "</tr>";
+        li++;
+      }
+      table += "</tbody></table>";
+      out.push(table);
       continue;
     }
 
@@ -2103,8 +2141,9 @@ function renderFragments() {
     const item = make("article", "fr-item");
     if (STATE.fragEditing && STATE.fragEditing.path === f.path) item.classList.add("is-editing");
     const head = make("header", "fr-item-head");
-    head.appendChild(make("span", "fr-item-time", formatTime(f.date_ts)));
-    head.appendChild(make("span", "fr-item-path", f.path));
+    const timeEl = make("span", "fr-item-time", formatTime(f.date_ts));
+    timeEl.title = f.path || "";
+    head.appendChild(timeEl);
     const actions = make("div", "fr-item-actions");
     const href = fragSiteHref(f.path);
     if (href) {

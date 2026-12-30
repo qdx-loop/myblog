@@ -3,6 +3,7 @@
 <link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">
 
 {{- $frags := .RegularPages.ByDate.Reverse }}
+{{- $paginator := .Paginate $frags }}
 <div class="fragments-page" id="fragmentsApp" data-server="{{ site.Params.waline.serverURL }}">
   <header class="frag-head">
     <div class="frag-head-row">
@@ -20,12 +21,14 @@
 
   {{- if $frags }}
   <ol class="frag-timeline">
-    {{- range $frags }}
+    {{- range $paginator.Pages }}
     <li class="frag-item">
-      <article class="frag-card">
+      <article class="frag-card" data-href="{{ .RelPermalink }}">
         <header class="frag-card-head">
           <time class="frag-time" datetime="{{ .Date.Format "2006-01-02T15:04:05Z07:00" }}">{{ .Date.Format "2006年1月2日 15:04" }}</time>
-          <a class="frag-perma" href="{{ .RelPermalink }}" title="这条片语的链接" aria-label="这条片语的链接">#</a>
+          <a class="frag-perma" href="{{ .RelPermalink }}" title="打开这条片语的详情" aria-label="打开这条片语的详情">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          </a>
         </header>
         <div class="frag-body md-content">{{ .Content }}</div>
         <footer class="frag-foot">
@@ -39,6 +42,18 @@
     </li>
     {{- end }}
   </ol>
+  {{- if gt $paginator.TotalPages 1 }}
+  <footer class="page-footer">
+    <nav class="pagination" aria-label="分页">
+      {{- if $paginator.HasPrev }}
+      <a class="prev" href="{{ $paginator.Prev.URL }}">« 上一页</a>
+      {{- end }}
+      {{- if $paginator.HasNext }}
+      <a class="next" href="{{ $paginator.Next.URL }}">下一页 »</a>
+      {{- end }}
+    </nav>
+  </footer>
+  {{- end }}
   {{- else }}
   <div class="frag-empty">
     <p class="frag-empty-title">还没有片语</p>
