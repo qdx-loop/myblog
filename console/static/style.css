@@ -1475,7 +1475,6 @@ pre.log-sm { max-height: 100%; min-height: 120px; }
   background: var(--bg) !important;
   color: var(--fg);
   font-size: 14px;
-  line-height: 1.7;
 }
 .fr-editor .vditor-ir pre.vditor-reset h1,
 .fr-editor .vditor-ir pre.vditor-reset h2,
