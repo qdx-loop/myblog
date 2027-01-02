@@ -357,13 +357,6 @@ a { color: var(--accent); }
   font-size: 15.5px;
 }
 
-/* Vditor 默认段间距 16px，在中文短行里接近一整行；收紧为半行，保持段落可辨又不发空 */
-.vditor-ir pre.vditor-reset p,
-.vditor-wysiwyg pre.vditor-reset p {
-  margin-top: 0;
-  margin-bottom: 0.5em;
-}
-
 .vditor-sv {
   max-width: none;
   padding: 20px 24px 100px !important;
