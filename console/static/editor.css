@@ -355,7 +355,6 @@ a { color: var(--accent); }
   background-color: var(--bg) !important;
   color: var(--fg);
   font-size: 15.5px;
-  line-height: 1.8;
 }
 
 .vditor-sv {

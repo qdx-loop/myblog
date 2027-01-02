@@ -371,11 +371,15 @@
 
   /* ---------- Vditor ---------- */
   function createVditor(initialValue) {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       let done = false;
+      let timer = null;
       const finish = () => {
         if (done) return;
+        // Vditor 的 lute 脚本加载完成后才会初始化完成；未就绪时不能调用 getValue/setValue
+        if (!vditor || !vditor.vditor || !vditor.vditor.lute) return;
         done = true;
+        clearTimeout(timer);
         resolve(vditor);
       };
       vditor = new Vditor("vditor", {
@@ -442,8 +446,16 @@
           finish();
         },
       });
-      // 极端情况下 after 未触发，兜底
-      setTimeout(finish, 4000);
+      // 只做超时报错，不能在未初始化时 resolve，否则后续 getValue() 会报 lute undefined
+      timer = setTimeout(() => {
+        if (done) return;
+        if (vditor && vditor.vditor && vditor.vditor.lute) {
+          finish();
+          return;
+        }
+        done = true;
+        reject(new Error("编辑器资源加载超时，请检查网络后刷新重试"));
+      }, 30000);
     });
   }
 

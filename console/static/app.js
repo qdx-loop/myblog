@@ -2205,9 +2205,12 @@ function ensureFragEditor() {
     }
     let vd = null;
     let done = false;
+    let timer = null;
     const finish = () => {
       if (done) return;
+      if (!vd || !vd.vditor || !vd.vditor.lute) return;
       done = true;
+      clearTimeout(timer);
       STATE.fragEditor = vd;
       resolve(vd);
     };
@@ -2265,8 +2268,18 @@ function ensureFragEditor() {
       },
       after: () => finish(),
     });
-    // 兜底：极端情况下 after 不触发
-    setTimeout(finish, 4000);
+    // 只做超时兜底；不能在 lute 未加载完成时 resolve，否则 getValue/setValue 会报错
+    timer = setTimeout(() => {
+      if (done) return;
+      if (vd && vd.vditor && vd.vditor.lute) {
+        finish();
+        return;
+      }
+      done = true;
+      STATE.fragEditorPromise = null;
+      toastError("片语编辑器加载超时，请刷新后重试");
+      resolve(null);
+    }, 30000);
   });
   return STATE.fragEditorPromise;
 }

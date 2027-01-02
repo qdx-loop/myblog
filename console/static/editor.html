@@ -6,6 +6,7 @@
 <title>编辑文章 · 博客控制台</title>
 <link rel="stylesheet" href="/static/vendor/vditor/dist/index.css">
 <link rel="stylesheet" href="/static/editor.css">
+<link rel="preload" as="script" href="/static/vendor/vditor/dist/js/lute/lute.min.js">
 </head>
 <body class="ed-body">
 
@@ -107,7 +108,8 @@
 <datalist id="dl-tags"></datalist>
 <datalist id="dl-categories"></datalist>
 
-<script src="/static/vendor/vditor/dist/index.min.js"></script>
-<script src="/static/editor.js"></script>
+<script src="/static/vendor/vditor/dist/index.min.js" defer></script>
+<script src="/static/vendor/vditor/dist/js/lute/lute.min.js" id="vditorLuteScript" defer></script>
+<script src="/static/editor.js" defer></script>
 </body>
 </html>
