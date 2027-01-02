@@ -77,8 +77,8 @@ npx wrangler deploy
 
 音乐页做成唱片店货架：专辑封面一张张立着（略微倾斜、边缘互相压住），左右可拖动翻看；点一张即开始播放，底部是悬浮的液态玻璃播放条（旋转小唱片与唱臂），点 ☰ 看曲目列表，点「词」看歌词（曲目列表与歌词面板同样是玻璃浮层）。
 
-- 数据：`data/albums.yaml`（7 张披头士专辑 / 116 首），由 `tools/build_music.py` 生成
-- 整轨专辑会按 iTunes 曲目表自动切分成单曲（`MUSIC_SPLIT=0` 可关闭）
+- 数据：`data/albums.yaml`（7 张披头士专辑 / 113 首），由 `tools/build_music.py` 生成
+- 整轨专辑按官方曲目时长切分，切点只落在真实静音间隙内（无缝串烧按官方时长连续切分；`MUSIC_SPLIT=0` 可关闭）
 - 歌词：`static/lyrics/<专辑 id>.json`，每行 `[时间, 原文, 中文翻译]`；播放时自动高亮当前行并滚动，面板右上角可关闭译文（偏好记在 `localStorage: vinyl:lyrics-zh`）
 - 歌词抓取：`python3 tools/fetch_lyrics.py`（增量）或 `--force` 全部重抓；来源网易云音乐，纯音乐（如 Flying）与无歌词曲目显示对应提示
 - 音频：`static/music/<专辑 id>/NN.mp3`（默认 64 kbps，单文件需 < 25 MB —— Cloudflare Pages 上限）

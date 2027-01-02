@@ -39,6 +39,13 @@ FULL_ALBUM_SKIP = {
     "Revolver",
     "The Beatles (The White Album)",
 }
+# iTunes 有时会把重复曲目/附赠曲算进来；这里固定每张合并专辑的真实曲目数
+FULL_ALBUM_TRACKS = {
+    "Help!": 14,
+    "Magical Mystery Tour": 11,
+    "Rubber Soul": 14,
+    "Abbey Road": 17,
+}
 
 PALETTE = [
     ("#1f2937", "#0b1020"), ("#3b2f2f", "#14100f"), ("#1e3a5f", "#0a1626"),
@@ -263,26 +270,88 @@ def itunes_tracks(title, artist):
     return out
 
 
+def _detect_gaps(src, src_duration):
+    """返回音频中的静音区间 [(start, end)]，阈值 -35dB、最短 0.8 秒。"""
+    proc = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-i", str(src),
+         "-af", "silencedetect=noise=-35dB:d=0.8", "-f", "null", "-"],
+        capture_output=True, text=True)
+    events = []
+    for line in proc.stderr.splitlines():
+        m = re.search(r"silence_start: ([\d.]+)", line)
+        if m:
+            events.append([float(m.group(1)), None])
+            continue
+        m = re.search(r"silence_end: ([\d.]+)", line)
+        if m and events:
+            events[-1][1] = float(m.group(1))
+    gaps = []
+    for a, b in events:
+        b = src_duration if b is None else b
+        if gaps and a - gaps[-1][1] < 0.35:
+            gaps[-1] = (gaps[-1][0], b)
+        else:
+            gaps.append((a, b))
+    return gaps
+
+
 def split_by_tracks(src, outdir, tracks, src_duration):
-    """按曲目表累计时长按比例切分（源文件与官方时长可能存在几秒偏差，按比例缩放）。"""
+    """切点按官方曲目时长推进，并且只落在实际静音间隙内。
+
+    对 Abbey Road 那种连续串烧（没有静音）直接按官方时长连续切；
+    如果源专辑某首比官方版本短，切点会被推到静音结束处，避免切进下一首。
+    """
     total_ms = sum(t[2] for t in tracks)
-    if total_ms <= 0 or not src_duration:
+    if total_ms <= 0 or not src_duration or not tracks:
         return None
+    n = len(tracks)
+    official = [t[2] / 1000.0 for t in tracks]
+    gaps = _detect_gaps(src, src_duration)
+    # 边界优先落在静音里：official 时长是标准曲目长度，缺口允许 ±4.5s 的源差异
+    SNAP_TOL = 4.5
+
+    def snap(t):
+        nearest = None
+        nearest_d = 1e9
+        for ga, gb in gaps:
+            if ga <= t <= gb:
+                return round(t, 3)
+            d = ga - t if t < ga else t - gb
+            if d < nearest_d:
+                nearest_d, nearest = d, (ga, gb)
+        if nearest and nearest_d <= SNAP_TOL:
+            # 目标在静音前：不能切到还在发声的音乐里，推到静音开始；
+            # 目标在静音后：源比官方短，推到静音结束（下一首开始处）。
+            return round(nearest[1] if t > nearest[1] else nearest[0], 3)
+        return round(t, 3)
+
+    bounds = [0.0]
+    for i in range(1, n):
+        desired = bounds[-1] + official[i - 1]
+        bounds.append(snap(desired))
+    desired_end = bounds[-1] + official[-1]
+    if desired_end >= src_duration:
+        bounds.append(round(src_duration, 3))
+    else:
+        bounds.append(snap(desired_end))
+
     outdir.mkdir(parents=True, exist_ok=True)
     made = []
-    cum = 0
     for i, (num, name, ms) in enumerate(tracks, 1):
-        start = src_duration * cum / total_ms
-        cum += ms
-        end = src_duration * (cum - 1) / total_ms if i == len(tracks) else src_duration * cum / total_ms
-        end = min(end, src_duration)
+        start, end = bounds[i - 1], bounds[i]
         if end - start < 1:
             continue
         out = outdir / f"{i:02d}.mp3"
         subprocess.run(
-            ["ffmpeg", "-y", "-v", "quiet", "-ss", f"{start:.3f}", "-to", f"{end:.3f}",
-             "-i", str(src), "-c", "copy", "-map_metadata", "-1", str(out)], check=True)
-        made.append({"title": name, "src": f"/music/{outdir.name}/{out.name}", "duration": round(end - start)})
+            ["ffmpeg", "-y", "-v", "error", "-ss", f"{start:.3f}", "-i", str(src),
+             "-t", f"{end - start:.3f}", "-vn", "-map_metadata", "-1",
+             "-c:a", "libmp3lame", "-b:a", BITRATE, "-ar", "44100", str(out)], check=True)
+        digest = hashlib.sha1(out.read_bytes()).hexdigest()[:10]
+        made.append({"title": name, "src": f"/music/{outdir.name}/{out.name}?v={digest}", "duration": round(end - start, 2)})
+    if made:
+        for stale in outdir.glob("[0-9][0-9].mp3"):
+            if int(stale.stem) > len(made):
+                stale.unlink()
     return made or None
 
 
@@ -367,35 +436,23 @@ def main():
             outdir = AUDIO_OUT / aid
             outdir.mkdir(parents=True, exist_ok=True)
 
-            # 复用之前转好的整轨文件，避免重复转码
-            src_mp3 = None
-            for cand in (AUDIO_OUT / f"{aid}-full" / "01.mp3", AUDIO_OUT / f"{aid}-full2" / "01.mp3", outdir / "01.mp3"):
-                if cand.exists():
-                    src_mp3 = cand
-                    break
-            if src_mp3 is None:
-                src_mp3 = outdir / "_source.mp3"
-                if not src_mp3.exists():
-                    to_mp3(f, src_mp3)
-                dur = float(probe(src_mp3)["format"].get("duration") or dur)
-
             tracks = None
             if SPLIT_FULL:
                 meta = itunes_tracks(base, "The Beatles")
                 if meta:
-                    tracks = split_by_tracks(src_mp3, outdir, meta, dur)
+                    want = FULL_ALBUM_TRACKS.get(base)
+                    if want:
+                        meta = meta[:want]
+                    tracks = split_by_tracks(f, outdir, meta, dur)
                     if tracks:
-                        print(f"[split] {base} → {len(tracks)} 首")
+                        print(f"[split] {base} → {len(tracks)} 首 (静音边界)")
             if not tracks:
                 single = outdir / "01.mp3"
-                if src_mp3 != single and not single.exists():
-                    single.write_bytes(src_mp3.read_bytes())
+                to_mp3(f, single)
                 tracks = [{"title": f"{base}（整轨）", "src": f"/music/{aid}/01.mp3", "duration": round(dur)}]
 
-            # 清理中间产物
-            for junk in (outdir / "_source.mp3", AUDIO_OUT / f"{aid}-full"):
-                if junk == outdir / "_source.mp3" and tracks and any(t["src"].endswith("/01.mp3") for t in tracks):
-                    continue
+            # 清理旧的中间产物
+            for junk in (outdir / "_source.mp3", AUDIO_OUT / f"{aid}-full", AUDIO_OUT / f"{aid}-full2"):
                 if junk.exists():
                     if junk.is_dir():
                         import shutil as _sh

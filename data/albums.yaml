@@ -198,56 +198,56 @@
   cover: /covers/abbey-road.jpg
   tracks:
   - title: Come Together
-    src: /music/abbey-road/01.mp3
-    duration: 260
+    src: /music/abbey-road/01.mp3?v=502b0d5a6e
+    duration: 260.2
   - title: Something
-    src: /music/abbey-road/02.mp3
-    duration: 182
+    src: /music/abbey-road/02.mp3?v=e60a6b1e26
+    duration: 182.23
   - title: Maxwell's Silver Hammer
-    src: /music/abbey-road/03.mp3
-    duration: 208
+    src: /music/abbey-road/03.mp3?v=4abb3bfc32
+    duration: 207.97
   - title: Oh! Darling
-    src: /music/abbey-road/04.mp3
-    duration: 207
+    src: /music/abbey-road/04.mp3?v=606a927f52
+    duration: 207.15
   - title: Octopus's Garden
-    src: /music/abbey-road/05.mp3
-    duration: 171
+    src: /music/abbey-road/05.mp3?v=66bb3df5c1
+    duration: 170.8
   - title: I Want You (She's So Heavy) [2019 Mix]
-    src: /music/abbey-road/06.mp3
-    duration: 468
+    src: /music/abbey-road/06.mp3?v=75c06a19ac
+    duration: 467.36
   - title: Here Comes the Sun
-    src: /music/abbey-road/07.mp3
-    duration: 186
+    src: /music/abbey-road/07.mp3?v=2fbb462d5a
+    duration: 185.71
   - title: Because
-    src: /music/abbey-road/08.mp3
-    duration: 166
+    src: /music/abbey-road/08.mp3?v=6a8423dc97
+    duration: 165.61
   - title: You Never Give Me Your Money
-    src: /music/abbey-road/09.mp3
-    duration: 243
+    src: /music/abbey-road/09.mp3?v=d80a1a5d05
+    duration: 241.72
   - title: Sun King
-    src: /music/abbey-road/10.mp3
-    duration: 146
+    src: /music/abbey-road/10.mp3?v=32bf66ce29
+    duration: 146.33
   - title: Mean Mr. Mustard
-    src: /music/abbey-road/11.mp3
-    duration: 66
+    src: /music/abbey-road/11.mp3?v=ec9d77dc71
+    duration: 66.47
   - title: Polythene Pam
-    src: /music/abbey-road/12.mp3
-    duration: 73
+    src: /music/abbey-road/12.mp3?v=988c7e9faa
+    duration: 72.8
   - title: She Came In Through the Bathroom Window
-    src: /music/abbey-road/13.mp3
-    duration: 119
+    src: /music/abbey-road/13.mp3?v=9fd4998f6f
+    duration: 118.81
   - title: Golden Slumbers
-    src: /music/abbey-road/14.mp3
-    duration: 91
+    src: /music/abbey-road/14.mp3?v=efd00b9f05
+    duration: 91.44
   - title: Carry That Weight
-    src: /music/abbey-road/15.mp3
-    duration: 96
+    src: /music/abbey-road/15.mp3?v=dc8dd457f8
+    duration: 96.44
   - title: The End
-    src: /music/abbey-road/16.mp3
-    duration: 142
+    src: /music/abbey-road/16.mp3?v=d24749fa61
+    duration: 141.91
   - title: Her Majesty
-    src: /music/abbey-road/17.mp3
-    duration: 25
+    src: /music/abbey-road/17.mp3?v=f95abf1cd0
+    duration: 25.12
 - id: help
   title: Help!
   artist: The Beatles
@@ -256,50 +256,47 @@
   cover: /covers/help.jpg
   tracks:
   - title: Help!
-    src: /music/help/01.mp3
-    duration: 126
+    src: /music/help/01.mp3?v=3d43873ada
+    duration: 138.56
   - title: The Night Before
-    src: /music/help/02.mp3
-    duration: 141
+    src: /music/help/02.mp3?v=6119f87bae
+    duration: 154.93
   - title: You've Got to Hide Your Love Away
-    src: /music/help/03.mp3
-    duration: 117
+    src: /music/help/03.mp3?v=5227931ad4
+    duration: 129.12
   - title: I Need You
-    src: /music/help/04.mp3
-    duration: 135
+    src: /music/help/04.mp3?v=4983a73e95
+    duration: 148.79
   - title: Another Girl
-    src: /music/help/05.mp3
-    duration: 114
+    src: /music/help/05.mp3?v=f91d681c56
+    duration: 125.36
   - title: You're Going to Lose That Girl
-    src: /music/help/06.mp3
-    duration: 126
+    src: /music/help/06.mp3?v=2771000309
+    duration: 138.67
   - title: Ticket to Ride
-    src: /music/help/07.mp3
-    duration: 172
+    src: /music/help/07.mp3?v=6ebb311073
+    duration: 189.68
   - title: Act Naturally
-    src: /music/help/08.mp3
-    duration: 137
+    src: /music/help/08.mp3?v=23fa821d9b
+    duration: 150.37
   - title: It's Only Love
-    src: /music/help/09.mp3
-    duration: 106
+    src: /music/help/09.mp3?v=295ecfca46
+    duration: 116.48
   - title: You Like Me Too Much
-    src: /music/help/10.mp3
-    duration: 143
+    src: /music/help/10.mp3?v=56494f94a6
+    duration: 156.87
   - title: Tell Me What You See
-    src: /music/help/11.mp3
-    duration: 144
+    src: /music/help/11.mp3?v=f196f8f329
+    duration: 157.99
   - title: I've Just Seen a Face
-    src: /music/help/12.mp3
-    duration: 114
+    src: /music/help/12.mp3?v=e6126bdc48
+    duration: 125.04
   - title: Yesterday
-    src: /music/help/13.mp3
-    duration: 114
+    src: /music/help/13.mp3?v=1ce42aa3ff
+    duration: 124.44
   - title: Dizzy Miss Lizzy
-    src: /music/help/14.mp3
-    duration: 159
-  - title: Help!
-    src: /music/help/15.mp3
-    duration: 183
+    src: /music/help/14.mp3?v=0572af7a53
+    duration: 174.13
 - id: magical-mystery-tour
   title: Magical Mystery Tour
   artist: The Beatles
@@ -308,41 +305,38 @@
   cover: /covers/magical-mystery-tour.jpg
   tracks:
   - title: Magical Mystery Tour
-    src: /music/magical-mystery-tour/01.mp3
-    duration: 154
+    src: /music/magical-mystery-tour/01.mp3?v=e013eedb0b
+    duration: 169.11
   - title: The Fool On the Hill
-    src: /music/magical-mystery-tour/02.mp3
-    duration: 163
+    src: /music/magical-mystery-tour/02.mp3?v=1bf85062e3
+    duration: 179.11
   - title: Flying
-    src: /music/magical-mystery-tour/03.mp3
-    duration: 124
+    src: /music/magical-mystery-tour/03.mp3?v=2ea359ca80
+    duration: 135.52
   - title: Blue Jay Way
-    src: /music/magical-mystery-tour/04.mp3
-    duration: 214
+    src: /music/magical-mystery-tour/04.mp3?v=95f81892f0
+    duration: 235.07
   - title: Your Mother Should Know
-    src: /music/magical-mystery-tour/05.mp3
-    duration: 135
+    src: /music/magical-mystery-tour/05.mp3?v=6faacc4738
+    duration: 148.41
   - title: I Am the Walrus
-    src: /music/magical-mystery-tour/06.mp3
-    duration: 252
+    src: /music/magical-mystery-tour/06.mp3?v=797e4e3cf5
+    duration: 275.87
   - title: Hello, Goodbye
-    src: /music/magical-mystery-tour/07.mp3
-    duration: 190
+    src: /music/magical-mystery-tour/07.mp3?v=daf0143e9b
+    duration: 208.84
   - title: Strawberry Fields Forever
-    src: /music/magical-mystery-tour/08.mp3
-    duration: 226
+    src: /music/magical-mystery-tour/08.mp3?v=244c04fecc
+    duration: 247.32
   - title: Penny Lane
-    src: /music/magical-mystery-tour/09.mp3
-    duration: 165
+    src: /music/magical-mystery-tour/09.mp3?v=e0c5412407
+    duration: 180.89
   - title: Baby, You're a Rich Man
-    src: /music/magical-mystery-tour/10.mp3
-    duration: 165
+    src: /music/magical-mystery-tour/10.mp3?v=fddda4740d
+    duration: 181.31
   - title: All You Need Is Love
-    src: /music/magical-mystery-tour/11.mp3
-    duration: 208
-  - title: Magical Mystery Tour
-    src: /music/magical-mystery-tour/12.mp3
-    duration: 196
+    src: /music/magical-mystery-tour/11.mp3?v=58b94a57e0
+    duration: 228.38
 - id: rubber-soul
   title: Rubber Soul
   artist: The Beatles
@@ -351,47 +345,44 @@
   cover: /covers/rubber-soul.jpg
   tracks:
   - title: Drive My Car
-    src: /music/rubber-soul/01.mp3
-    duration: 136
+    src: /music/rubber-soul/01.mp3?v=bc63873aee
+    duration: 147.89
   - title: Norwegian Wood (This Bird Has Flown)
-    src: /music/rubber-soul/02.mp3
-    duration: 114
+    src: /music/rubber-soul/02.mp3?v=0dcc8a29c7
+    duration: 124.69
   - title: You Won't See Me
-    src: /music/rubber-soul/03.mp3
-    duration: 183
+    src: /music/rubber-soul/03.mp3?v=8ded464ae5
+    duration: 199.96
   - title: Nowhere Man
-    src: /music/rubber-soul/04.mp3
-    duration: 150
+    src: /music/rubber-soul/04.mp3?v=d0172c8ee9
+    duration: 163.69
   - title: Think For Yourself
-    src: /music/rubber-soul/05.mp3
-    duration: 127
+    src: /music/rubber-soul/05.mp3?v=6b16aaf9a5
+    duration: 138.52
   - title: The Word
-    src: /music/rubber-soul/06.mp3
-    duration: 149
+    src: /music/rubber-soul/06.mp3?v=9324c7a782
+    duration: 163.11
   - title: Michelle
-    src: /music/rubber-soul/07.mp3
-    duration: 149
+    src: /music/rubber-soul/07.mp3?v=0bcf1a4c39
+    duration: 162.37
   - title: What Goes On
-    src: /music/rubber-soul/08.mp3
-    duration: 154
+    src: /music/rubber-soul/08.mp3?v=fc521429dc
+    duration: 168.57
   - title: Girl
-    src: /music/rubber-soul/09.mp3
-    duration: 139
+    src: /music/rubber-soul/09.mp3?v=3ff8c49bf6
+    duration: 151.72
   - title: I'm Looking Through You
-    src: /music/rubber-soul/10.mp3
-    duration: 134
+    src: /music/rubber-soul/10.mp3?v=44d5795f2e
+    duration: 146.39
   - title: In My Life
-    src: /music/rubber-soul/11.mp3
-    duration: 134
+    src: /music/rubber-soul/11.mp3?v=fbb030a9ab
+    duration: 146.33
   - title: Wait
-    src: /music/rubber-soul/12.mp3
-    duration: 123
+    src: /music/rubber-soul/12.mp3?v=7d36da0990
+    duration: 134.72
   - title: If I Needed Someone
-    src: /music/rubber-soul/13.mp3
-    duration: 130
+    src: /music/rubber-soul/13.mp3?v=c1c883a92e
+    duration: 142.27
   - title: Run For Your Life
-    src: /music/rubber-soul/14.mp3
-    duration: 127
-  - title: Rubber Soul
-    src: /music/rubber-soul/15.mp3
-    duration: 181
+    src: /music/rubber-soul/14.mp3?v=871c7226ee
+    duration: 139.09

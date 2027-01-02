@@ -297,7 +297,8 @@
   function playAlbum(albumId, startIndex) {
     if (!byId[albumId]) return;
     state.albumId = albumId;
-    state.index = startIndex || 0;
+    var n = byId[albumId].tracks ? byId[albumId].tracks.length : 0;
+    state.index = Math.min(Math.max(0, startIndex || 0), Math.max(0, n - 1));
     markPlaying();
     loadTrack(true);
   }
@@ -438,6 +439,12 @@
     if (wanted && byId[wanted] && wantedTrack !== null && wantedTrack !== "") {
       var wi = parseInt(wantedTrack, 10);
       if (wi >= 0 && wi < byId[wanted].tracks.length) state.index = wi;
+    }
+    var startAlbum = byId[state.albumId];
+    if (startAlbum && startAlbum.tracks && startAlbum.tracks.length) {
+      state.index = Math.min(Math.max(0, state.index || 0), startAlbum.tracks.length - 1);
+    } else {
+      state.index = 0;
     }
     if (start.volume) { vol.value = start.volume; audio.volume = Number(start.volume) / 100; }
     markPlaying();
